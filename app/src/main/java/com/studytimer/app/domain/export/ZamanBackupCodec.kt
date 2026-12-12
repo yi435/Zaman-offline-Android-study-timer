@@ -10,6 +10,7 @@ import com.studytimer.app.domain.model.AlertSettings
 import com.studytimer.app.domain.model.BreakSound
 import com.studytimer.app.domain.model.ClockImage
 import com.studytimer.app.domain.model.AppearanceSettings
+import com.studytimer.app.domain.model.ClockBackgroundFraming
 import com.studytimer.app.domain.model.ClockBackgroundStyle
 import com.studytimer.app.domain.model.ClockFontStyle
 import com.studytimer.app.domain.model.CompletionSound
@@ -309,6 +310,7 @@ object ZamanBackupCodec {
         sb.append("      \"startInFullScreenEnabled\": ").append(app.startInFullScreenEnabled).append(",\n")
         sb.append("      \"showStudyStreak\": ").append(app.showStudyStreak).append(",\n")
         sb.append("      \"animateClockBackground\": ").append(app.animateClockBackground).append(",\n")
+        sb.append("      \"clockBackgroundFraming\": ").append(jsonString(app.clockBackgroundFraming.encode())).append(",\n")
         sb.append("      \"quickPauseEnabled\": ").append(app.quickPauseEnabled).append('\n')
         sb.append("    },\n")
 
@@ -775,7 +777,7 @@ object ZamanBackupCodec {
         val statsPeriodModeRaw = sObj.fields["statsPeriodMode"]
         val statsPeriodMode: StatsPeriodMode = when (statsPeriodModeRaw) {
             null, is JsonValue.Null -> StatsPeriodMode.CALENDAR
-            is JsonValue.Str -> StatsPeriodMode.fromStored(statsPeriodModeRaw.value)
+            is JsonValue.Str -> StatsPeriodMode.fromStored(statsPeriodModeRaw.value, fallback = StatsPeriodMode.CALENDAR)
             else -> return SettingsParseResult.Err("Invalid settings.statsPeriodMode.")
         }
 
@@ -801,6 +803,7 @@ object ZamanBackupCodec {
             keepScreenOnWhileRunning = keepScreenOn,
             clockFontStyle = clockFont,
             clockBackgroundStyle = safeBg,
+            clockBackgroundFraming = ClockBackgroundFraming.decode(appObj.optNullableString("clockBackgroundFraming")),
             hasCustomClockBackground = hasPhoto,
             pipOnHomeFromFullScreenEnabled = pipEnabled,
             startInFullScreenEnabled = startFullScreen,

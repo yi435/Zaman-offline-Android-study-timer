@@ -144,7 +144,7 @@ class TimerNotificationHelper(context: Context) : TimerNotifier {
         postAlert(completionId.hashCode(), title, body, alertSettings)
     }
 
-    fun testStudyEndAlert(settings: AlertSettings): String {
+    fun sendTestNotification(settings: AlertSettings): String? {
         if (!notificationsEnabled()) return "Enable notifications to test a background alert."
 
         ensureChannels(settings)
@@ -157,16 +157,16 @@ class TimerNotificationHelper(context: Context) : TimerNotifier {
 
         val posted = postAlert(
             TEST_ALERT_ID,
-            "Test study-end alert",
-            "This is how Android delivers your study-end notification.",
+            "Zaman test notification",
+            "Timer alerts use this notification category.",
             settings,
         )
         return when {
             !posted -> "Android notifications are unavailable."
-            spec.sound == CompletionSound.SILENT -> "Test sent with the Silent sound selection."
-            channel == null || channel.sound == null || channel.importance < NotificationManager.IMPORTANCE_DEFAULT ->
-                "Test sent. Android has muted this timer notification category."
-            else -> "Test sent. If it was quiet, check notification volume, ringer mode and Do Not Disturb."
+            spec.sound != CompletionSound.SILENT &&
+                (channel == null || channel.sound == null || channel.importance < NotificationManager.IMPORTANCE_DEFAULT) ->
+                "Android has muted this timer notification category."
+            else -> null
         }
     }
 

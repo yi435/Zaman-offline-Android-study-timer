@@ -1,5 +1,7 @@
 package com.studytimer.app.ui.focus
 
+import android.content.Context
+import java.io.File
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -9,6 +11,7 @@ import com.studytimer.app.data.repository.SubjectMutationResult
 import com.studytimer.app.data.repository.TimerRepository
 import com.studytimer.app.domain.model.ActiveTimerState
 import com.studytimer.app.domain.model.AppearanceSettings
+import com.studytimer.app.domain.model.ClockBackgroundFraming
 import com.studytimer.app.domain.model.ClockBackgroundStyle
 import com.studytimer.app.domain.model.ClockFontStyle
 import com.studytimer.app.domain.model.CompletionDraft
@@ -250,13 +253,10 @@ class FocusViewModel(
         repository.setKeepScreenOnWhileRunning(enabled)
     }
 
-    fun onCustomBackgroundSaved() = viewModelScope.launch {
-        repository.setHasCustomClockBackground(hasCustom = true, selectImmediately = true)
-    }
+    suspend fun onCustomBackgroundSaved(context: Context, stagedFile: File, framing: ClockBackgroundFraming) =
+        repository.saveClockBackground(context, stagedFile, framing)
 
-    fun onCustomBackgroundRemoved() = viewModelScope.launch {
-        repository.setHasCustomClockBackground(hasCustom = false, selectImmediately = false)
-    }
+    suspend fun onCustomBackgroundRemoved(context: Context) = repository.removeClockBackground(context)
 
     fun onStartOpenBreak(durationMinutes: Int) = viewModelScope.launch {
         repository.startOpenBreak(durationMinutes)

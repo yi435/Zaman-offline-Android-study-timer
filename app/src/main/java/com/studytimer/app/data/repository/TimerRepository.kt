@@ -1,6 +1,7 @@
 package com.studytimer.app.data.repository
 
 import com.studytimer.app.domain.model.AlertSettings
+import com.studytimer.app.domain.model.ClockBackgroundFraming
 import com.studytimer.app.domain.model.BreakSound
 import com.studytimer.app.domain.model.didStartBreak
 import com.studytimer.app.domain.model.isBreak
@@ -42,8 +43,10 @@ import com.studytimer.app.domain.export.ZamanBackupPayload
 import com.studytimer.app.data.db.SubjectEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import com.studytimer.app.domain.model.TimerPolicy
 import com.studytimer.app.domain.timer.EngineEffect
 import com.studytimer.app.domain.timer.TimerCommand
@@ -342,8 +345,34 @@ class TimerRepository(
         preferences.setClockBackgroundStyle(style)
     }
 
-    suspend fun setHasCustomClockBackground(hasCustom: Boolean, selectImmediately: Boolean = false) {
-        preferences.setHasCustomClockBackground(hasCustom, selectImmediately)
+    suspend fun saveClockBackground(context: Context, stagedFile: File, framing: ClockBackgroundFraming): Boolean =
+        updateClockBackground(context, framing) { ClockBackgroundStorage.commitStagedPhoto(context, stagedFile) }
+
+    suspend fun removeClockBackground(context: Context): Boolean =
+        updateClockBackground(context, null) { ClockBackgroundStorage.clear(context) }
+
+    private suspend fun updateClockBackground(
+        context: Context,
+        framing: ClockBackgroundFraming?,
+        updateFile: suspend () -> Boolean,
+    ): Boolean = mutex.withLock {
+        withContext(NonCancellable + Dispatchers.IO) {
+            val originalExists = ClockBackgroundStorage.exists(context)
+            val original = ClockBackgroundStorage.backupCurrentPhoto(context)
+            if (originalExists && original == null) return@withContext false
+            try {
+                if (!updateFile()) return@withContext false
+                try {
+                    preferences.setCustomClockBackground(framing)
+                    true
+                } catch (_: IOException) {
+                    ClockBackgroundStorage.restorePhotoBackup(context, original)
+                    false
+                }
+            } finally {
+                ClockBackgroundStorage.deletePhotoBackup(original)
+            }
+        }
     }
 
     suspend fun currentStudyAudio() = preferences.currentAlertSettings().studyAudio

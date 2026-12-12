@@ -499,8 +499,8 @@ class StudyStatisticsCalculatorTest {
 
     @Test
     fun statsPeriodModeDefaultsToCalendarAndRollingLabelsMatchSpecification() {
-        assertEquals(StatsPeriodMode.CALENDAR, StatsPeriodMode.fromStored(null))
-        assertEquals(StatsPeriodMode.CALENDAR, StatsPeriodMode.fromStored("unknown"))
+        assertEquals(StatsPeriodMode.ROLLING, StatsPeriodMode.fromStored(null))
+        assertEquals(StatsPeriodMode.ROLLING, StatsPeriodMode.fromStored("unknown"))
         assertEquals(StatsPeriodMode.CALENDAR, StatsPeriodMode.fromStored("calendar"))
         assertEquals(StatsPeriodMode.ROLLING, StatsPeriodMode.fromStored("rolling"))
         assertEquals(StatsPeriodMode.ROLLING, StatsPeriodMode.fromStored("ROLLING"))

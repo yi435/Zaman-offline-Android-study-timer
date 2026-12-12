@@ -21,6 +21,7 @@ import com.studytimer.app.domain.model.BreakSound
 import com.studytimer.app.domain.model.StudyAudioSettings
 import com.studytimer.app.domain.model.CompletionSound
 import com.studytimer.app.domain.model.AppearanceSettings
+import com.studytimer.app.domain.model.ClockBackgroundFraming
 import com.studytimer.app.domain.model.ClockBackgroundStyle
 import com.studytimer.app.domain.model.ClockFontStyle
 import com.studytimer.app.domain.model.ThemeMode
@@ -110,6 +111,7 @@ class UserPreferencesRepository(
             clockBackgroundStyle = ClockBackgroundStyle.fromStored(prefs[KEY_CLOCK_BACKGROUND_STYLE]),
             hasCustomClockBackground = prefs[KEY_HAS_CUSTOM_CLOCK_BACKGROUND] ?: false,
             customClockBackgroundRevision = prefs[KEY_CLOCK_BACKGROUND_REVISION] ?: 0L,
+            clockBackgroundFraming = ClockBackgroundFraming.decode(prefs[KEY_CLOCK_BACKGROUND_FRAMING]),
             pipOnHomeFromFullScreenEnabled = prefs[KEY_PIP_ON_HOME_FROM_FULLSCREEN] ?: true,
             startInFullScreenEnabled = prefs[KEY_START_IN_FULLSCREEN] ?: false,
             quickPauseEnabled = prefs[KEY_QUICK_PAUSE] ?: false,
@@ -479,11 +481,13 @@ class UserPreferencesRepository(
         }
     }
 
-    suspend fun setHasCustomClockBackground(hasCustom: Boolean, selectImmediately: Boolean = false) {
+    suspend fun setCustomClockBackground(framing: ClockBackgroundFraming?) {
+        val hasCustom = framing != null
         dataStore.edit { prefs ->
             prefs[KEY_HAS_CUSTOM_CLOCK_BACKGROUND] = hasCustom
             prefs[KEY_CLOCK_BACKGROUND_REVISION] = (prefs[KEY_CLOCK_BACKGROUND_REVISION] ?: 0L) + 1L
-            if (hasCustom && selectImmediately) {
+            if (framing != null) {
+                prefs[KEY_CLOCK_BACKGROUND_FRAMING] = framing.encode()
                 prefs[KEY_CLOCK_BACKGROUND_STYLE] = ClockBackgroundStyle.CUSTOM_PHOTO.name
             } else if (!hasCustom && prefs[KEY_CLOCK_BACKGROUND_STYLE] == ClockBackgroundStyle.CUSTOM_PHOTO.name) {
                 prefs[KEY_CLOCK_BACKGROUND_STYLE] = ClockBackgroundStyle.WARM_INK.name
@@ -761,6 +765,7 @@ class UserPreferencesRepository(
                 prefs[KEY_CLOCK_FONT_STYLE] = settings.appearance.clockFontStyle.name
                 prefs[KEY_CLOCK_BACKGROUND_STYLE] = bgStyle.name
                 prefs[KEY_HAS_CUSTOM_CLOCK_BACKGROUND] = hasPhoto
+                prefs[KEY_CLOCK_BACKGROUND_FRAMING] = settings.appearance.clockBackgroundFraming.encode()
                 prefs[KEY_PIP_ON_HOME_FROM_FULLSCREEN] = settings.appearance.pipOnHomeFromFullScreenEnabled
                 prefs[KEY_START_IN_FULLSCREEN] = settings.appearance.startInFullScreenEnabled
                 prefs[KEY_QUICK_PAUSE] = settings.appearance.quickPauseEnabled
@@ -852,6 +857,7 @@ class UserPreferencesRepository(
         private val KEY_CLOCK_FONT_STYLE = stringPreferencesKey("clock_font_style")
         private val KEY_CLOCK_BACKGROUND_STYLE = stringPreferencesKey("clock_background_style")
         private val KEY_HAS_CUSTOM_CLOCK_BACKGROUND = booleanPreferencesKey("has_custom_clock_background")
+        private val KEY_CLOCK_BACKGROUND_FRAMING = stringPreferencesKey("clock_background_framing")
         private val KEY_CLOCK_BACKGROUND_REVISION = longPreferencesKey("clock_background_revision")
 
         // Additive seven-day subject study goals key

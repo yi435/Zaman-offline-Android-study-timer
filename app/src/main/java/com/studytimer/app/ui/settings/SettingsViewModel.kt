@@ -46,7 +46,7 @@ data class SettingsUiState(
     val preferences: TimerPreferencesSnapshot = TimerPreferencesSnapshot(),
     val appearance: AppearanceSettings = AppearanceSettings(),
     val alertSettings: AlertSettings = AlertSettings(),
-    val statsPeriodMode: StatsPeriodMode = StatsPeriodMode.CALENDAR,
+    val statsPeriodMode: StatsPeriodMode = StatsPeriodMode.ROLLING,
     val isImportingSound: Boolean = false,
     val soundImportStatus: DataOperationStatus = DataOperationStatus.Idle,
     val isDataOperationRunning: Boolean = false,

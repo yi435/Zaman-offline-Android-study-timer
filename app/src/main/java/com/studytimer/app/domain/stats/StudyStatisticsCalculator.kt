@@ -19,8 +19,8 @@ enum class StatsPeriodMode(val label: String) {
     ROLLING("Rolling");
 
     companion object {
-        fun fromStored(raw: String?): StatsPeriodMode =
-            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: CALENDAR
+        fun fromStored(raw: String?, fallback: StatsPeriodMode = ROLLING): StatsPeriodMode =
+            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: fallback
     }
 }
 
