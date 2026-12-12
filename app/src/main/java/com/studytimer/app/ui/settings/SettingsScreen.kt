@@ -729,22 +729,6 @@ fun SettingsScreen(
             }
         }
 
-        TextButton(
-            onClick = {
-                val sourceUrl = Uri.parse("https://github.com/yi435/Zaman-offline-Android-study-timer")
-                try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, sourceUrl))
-                } catch (_: ActivityNotFoundException) {
-                    Toast.makeText(context, "No browser available", Toast.LENGTH_SHORT).show()
-                }
-            },
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        ) {
-            Text("Zaman on GitHub")
-            Spacer(modifier = Modifier.width(6.dp))
-            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-        }
-
         // Direct Portable Backup, Restore & Erase controls
         Surface(
             shape = RoundedCornerShape(16.dp),
@@ -832,6 +816,22 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
+
+        TextButton(
+            onClick = {
+                val sourceUrl = Uri.parse("https://github.com/yi435/Zaman-offline-Android-study-timer")
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, sourceUrl))
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(context, "No browser available", Toast.LENGTH_SHORT).show()
+                }
+            },
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        ) {
+            Text("Zaman on GitHub")
+            Spacer(modifier = Modifier.width(6.dp))
+            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
         }
     }
 

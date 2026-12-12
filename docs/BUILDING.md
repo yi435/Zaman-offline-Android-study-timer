@@ -1,6 +1,6 @@
 # Build and install Zaman
 
-The public `v1.1.0` tag uses application ID `io.github.yi435.zaman`, version `1.1.0`, code `5`. You can clone the repository without a GitHub account.
+The public `v1.1.1` tag uses application ID `io.github.yi435.zaman`, version `1.1.1`, code `7`. You can clone the repository without a GitHub account.
 
 ## Build from source
 
@@ -16,7 +16,7 @@ The public `v1.1.0` tag uses application ID `io.github.yi435.zaman`, version `1.
    ```sh
    git clone https://github.com/yi435/Zaman-offline-Android-study-timer.git
    cd Zaman-offline-Android-study-timer
-   git switch --detach v1.1.0
+   git switch --detach v1.1.1
    ./gradlew clean testDebugUnitTest assembleDebug assembleRelease
    ```
 
@@ -37,4 +37,4 @@ The Android plugin normally signs debug builds with the workstation’s debug ce
 
 ## Inspect the release build
 
-`app/build/outputs/apk/release/app-release-unsigned.apk` is the unsigned release output for build verification. Install the developer-signed APK from the [GitHub release](https://github.com/yi435/Zaman-offline-Android-study-timer/releases/tag/v1.1.0) for normal use. Private tester builds use a debug certificate. [Signing choices and F-Droid build instructions](release/FDROID_COMPATIBILITY.md)
+`app/build/outputs/apk/release/app-release-unsigned.apk` is the unsigned release output for build verification. Install the developer-signed APK from the [GitHub release](https://github.com/yi435/Zaman-offline-Android-study-timer/releases/tag/v1.1.1) for normal use. Private tester builds use a debug certificate. [Signing choices and F-Droid build instructions](release/FDROID_COMPATIBILITY.md)

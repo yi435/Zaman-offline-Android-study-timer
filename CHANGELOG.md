@@ -2,9 +2,11 @@
 
 ## 1.1.1
 
+Version code 7.
+
 - Preview photos and GIFs behind the full-screen clock. Fit the whole image or drag to adjust the crop before saving.
 - Compact notification and sound settings, including a preview for looping study audio.
-- Put Pomodoro reset choices in one control, default new Stats preferences to rolling periods, and move Backup & Data to the bottom of Settings.
+- Put Pomodoro reset choices in one control, default new Stats preferences to rolling periods, and group Backup & Data above the GitHub link at the bottom of Settings.
 
 ## 1.1.0
 
