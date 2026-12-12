@@ -31,6 +31,23 @@ class AlertSoundPreviewPlayer(context: Context) {
         onError: (String) -> Unit = {},
     ) = play(sound, customSoundFileName, AudioAttributes.USAGE_MEDIA, onError)
 
+    fun playStudyAudio(trackId: String, volume: Float, onError: (String) -> Unit) {
+        stop()
+        val track = StudyAudioStorage.trackFile(appContext, trackId)
+        val attributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build()
+        playWithMediaPlayer(
+            audioAttributes = attributes,
+            configureDataSource = {
+                it.setDataSource(track.absolutePath)
+                it.setVolume(volume, volume)
+            },
+            onError = onError,
+        )
+    }
+
     fun playTimerCue(sound: CompletionSound, customSoundFileName: String?) =
         play(sound, customSoundFileName, AudioAttributes.USAGE_NOTIFICATION) { message ->
             Log.w("ZamanTimerCue", message)

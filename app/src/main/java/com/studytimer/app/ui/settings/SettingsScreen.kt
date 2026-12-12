@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -163,7 +164,6 @@ fun SettingsScreen(
     val context = LocalContext.current
     val previewPlayer = remember(context) { AlertSoundPreviewPlayer(context) }
     val timerNotifier = remember(context) { TimerNotificationHelper(context) }
-    var alertTestStatus by remember { mutableStateOf<String?>(null) }
     var previewError by remember { mutableStateOf<String?>(null) }
     DisposableEffect(previewPlayer) {
         onDispose { previewPlayer.stop() }
@@ -276,91 +276,46 @@ fun SettingsScreen(
             }
         }
 
-        // 2. Notification permission
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = StudyColors.Surface,
-            border = BorderStroke(1.dp, StudyColors.BorderSubtle),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(
-                    text = "Notifications",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = StudyColors.TextPrimary,
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = when (notificationAvailability) {
-                                NotificationAvailability.ENABLED -> "Enabled"
-                                NotificationAvailability.DENIED_API33_PLUS -> "Off"
-                                NotificationAvailability.DISABLED_IN_SYSTEM_SETTINGS -> "Disabled in system settings"
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (notificationAvailability == NotificationAvailability.ENABLED) {
-                                StudyColors.BreakAccent
-                            } else {
-                                StudyColors.DangerAccent
-                            },
+        val notificationsEnabled = notificationAvailability == NotificationAvailability.ENABLED
+        SettingsCard {
+            SettingsToggleRow(
+                title = "Notifications",
+                subtitle = null,
+                checked = notificationsEnabled,
+                onCheckedChange = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        notificationAvailability == NotificationAvailability.DENIED_API33_PLUS
+                    ) {
+                        val activity = context.findActivity()
+                        val showRationale = activity != null && ActivityCompat.shouldShowRequestPermissionRationale(
+                            activity, Manifest.permission.POST_NOTIFICATIONS,
                         )
+                        if (!requestedNotificationInSession || showRationale) {
+                            requestedNotificationInSession = true
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            openAppNotificationSettings(context)
+                        }
+                    } else {
+                        openAppNotificationSettings(context)
                     }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    when (notificationAvailability) {
-                        NotificationAvailability.ENABLED -> {
-                            OutlinedButton(
-                                onClick = { openAppNotificationSettings(context) },
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            ) {
-                                Text("System")
-                            }
+                },
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    modifier = Modifier.weight(1f),
+                    onClick = { openAppNotificationSettings(context) },
+                ) { Text("Android settings") }
+                OutlinedButton(
+                    modifier = Modifier.weight(1f),
+                    enabled = notificationsEnabled,
+                    onClick = {
+                        previewPlayer.stop()
+                        timerNotifier.sendTestNotification(alerts)?.let { message ->
+                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                         }
-                        NotificationAvailability.DENIED_API33_PLUS -> {
-                            FilledTonalButton(
-                                onClick = {
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                        val activity = context.findActivity()
-                                        val shouldShowRationale = activity != null &&
-                                            ActivityCompat.shouldShowRequestPermissionRationale(
-                                                activity,
-                                                Manifest.permission.POST_NOTIFICATIONS,
-                                            )
-                                        if (requestedNotificationInSession && !shouldShowRationale) {
-                                            openAppNotificationSettings(context)
-                                        } else {
-                                            requestedNotificationInSession = true
-                                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                        }
-                                    } else {
-                                        openAppNotificationSettings(context)
-                                    }
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            ) {
-                                Text("Enable")
-                            }
-                        }
-                        NotificationAvailability.DISABLED_IN_SYSTEM_SETTINGS -> {
-                            OutlinedButton(
-                                onClick = { openAppNotificationSettings(context) },
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            ) {
-                                Text("Settings")
-                            }
-                        }
-                    }
-                }
+                    },
+                ) { Text("Test notification") }
             }
         }
 
@@ -384,8 +339,10 @@ fun SettingsScreen(
                         text = "Study ends",
                         style = MaterialTheme.typography.titleMedium,
                         color = StudyColors.TextPrimary,
+                        modifier = Modifier.weight(1f),
                     )
-                    OutlinedButton(
+                    PreviewToneButton(
+                        enabled = alerts.completionSound != CompletionSound.SILENT,
                         onClick = {
                             previewError = null
                             previewPlayer.playPreview(
@@ -394,43 +351,8 @@ fun SettingsScreen(
                                 onError = { err -> previewError = err },
                             )
                         },
-                        enabled = alerts.completionSound != CompletionSound.SILENT,
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Preview tone")
-                    }
+                    )
                 }
-
-                Text(
-                    "Plays when a focus timer or countdown reaches zero. Previews use media volume.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = StudyColors.TextSecondary,
-                )
-                OutlinedButton(
-                    onClick = {
-                        previewPlayer.stop()
-                        alertTestStatus = timerNotifier.testStudyEndAlert(alerts)
-                    },
-                    enabled = notificationAvailability == NotificationAvailability.ENABLED,
-                ) {
-                    Text("Test Android alert")
-                }
-                Text(
-                    if (notificationAvailability == NotificationAvailability.ENABLED) {
-                        alertTestStatus ?: "Test the study-end notification with your phone’s alert settings."
-                    } else {
-                        "Enable notifications for alerts when Zaman is in the background or your phone is locked."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = StudyColors.TextSecondary,
-                )
 
                 val soundChoices = remember(alerts.hasCustomSound) {
                     buildList {
@@ -456,7 +378,6 @@ fun SettingsScreen(
                             selected = alerts.completionSound == sound,
                             onClick = {
                                 previewError = null
-                                alertTestStatus = null
                                 onSetCompletionSound(sound)
                                 if (sound != CompletionSound.SILENT) {
                                     previewPlayer.playPreview(
@@ -579,11 +500,7 @@ fun SettingsScreen(
 
                 when (val status = uiState.soundImportStatus) {
                     DataOperationStatus.Idle -> Unit
-                    is DataOperationStatus.Success -> Text(
-                        text = status.message,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = StudyColors.BreakAccent,
-                    )
+                    is DataOperationStatus.Success -> Unit
                     is DataOperationStatus.Info -> Text(
                         text = status.message,
                         style = MaterialTheme.typography.bodyMedium,
@@ -600,13 +517,18 @@ fun SettingsScreen(
 
                 SettingsToggleRow(
                     title = "Vibrate with timer alerts",
-                    subtitle = "Uses Android notification settings.",
+                    subtitle = null,
                     checked = alerts.vibrationEnabled,
                     onCheckedChange = onSetCompletionVibration,
                 )
+                val studySoundLabel = if (alerts.completionSound == CompletionSound.CUSTOM) {
+                    importedSoundName
+                } else {
+                    "Study tone · ${alerts.completionSound.label}"
+                }
                 BreakSoundPicker(
                     title = "Break starts",
-                    description = "Plays when a break begins. If a break starts automatically, the chosen tone replaces the study-end tone.",
+                    studySoundLabel = studySoundLabel,
                     selected = alerts.breakStartSound,
                 ) { sound ->
                     onSetBreakSound(true, sound)
@@ -618,7 +540,7 @@ fun SettingsScreen(
                 }
                 BreakSoundPicker(
                     title = "Break ends",
-                    description = "Plays when the break timer reaches zero.",
+                    studySoundLabel = studySoundLabel,
                     selected = alerts.breakEndSound,
                 ) { sound ->
                     onSetBreakSound(false, sound)
@@ -640,6 +562,7 @@ fun SettingsScreen(
 
         StudyAudioCard(
             settings = uiState.alertSettings.studyAudio,
+            previewPlayer = previewPlayer,
             onImport = { uri, onResult -> onImportStudyAudio(context, uri, onResult) },
             onRemove = { onRemoveStudyAudio(context) },
             onSetEnabled = onSetStudyAudioEnabled,
@@ -682,7 +605,7 @@ fun SettingsScreen(
             )
         }
 
-        // Stats period window preference (Calendar default vs Rolling windows ending now)
+        // Stats period window preference
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = StudyColors.Surface,
@@ -735,6 +658,91 @@ fun SettingsScreen(
                     onCheckedChange = onSetShowStudyStreak,
                 )
             }
+        }
+
+        // Appearance card (compact Theme & Accent; clock font/background/awake live in Full Screen)
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = StudyColors.Surface,
+            border = BorderStroke(1.dp, StudyColors.BorderSubtle),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = "Appearance",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = StudyColors.TextPrimary,
+                )
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    ThemeMode.entries.forEachIndexed { index, mode ->
+                        SegmentedButton(
+                            selected = appearance.themeMode == mode,
+                            onClick = { onSetThemeMode(mode) },
+                            shape = SegmentedButtonDefaults.itemShape(
+                                index = index,
+                                count = ThemeMode.entries.size,
+                            ),
+                            colors = SegmentedButtonDefaults.colors(
+                                activeContainerColor = StudyColors.FocusAccentDim,
+                                activeContentColor = StudyColors.TextPrimary,
+                                inactiveContainerColor = StudyColors.SurfaceElevated,
+                                inactiveContentColor = StudyColors.TextSecondary,
+                                activeBorderColor = StudyColors.FocusAccent,
+                                inactiveBorderColor = StudyColors.BorderSubtle,
+                            ),
+                        ) {
+                            Text(mode.label, maxLines = 1)
+                        }
+                    }
+                }
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(AccentPalette.entries, key = { it.name }) { palette ->
+                        val swatch = accentPreviewColor(palette, isDark = StudyColors.IsDark)
+                        FilterChip(
+                            selected = appearance.accentPalette == palette,
+                            onClick = { onSetAccentPalette(palette) },
+                            leadingIcon = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .clip(CircleShape)
+                                        .background(swatch)
+                                )
+                            },
+                            label = { Text(palette.label, maxLines = 1) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = StudyColors.FocusAccentDim,
+                                selectedLabelColor = StudyColors.TextPrimary,
+                                containerColor = StudyColors.SurfaceElevated,
+                                labelColor = StudyColors.TextSecondary,
+                            ),
+                        )
+                    }
+                }
+
+            }
+        }
+
+        TextButton(
+            onClick = {
+                val sourceUrl = Uri.parse("https://github.com/yi435/Zaman-offline-Android-study-timer")
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, sourceUrl))
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(context, "No browser available", Toast.LENGTH_SHORT).show()
+                }
+            },
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        ) {
+            Text("Zaman on GitHub")
+            Spacer(modifier = Modifier.width(6.dp))
+            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
         }
 
         // Direct Portable Backup, Restore & Erase controls
@@ -824,90 +832,6 @@ fun SettingsScreen(
                     )
                 }
             }
-        }
-        // Appearance card (compact Theme & Accent; clock font/background/awake live in Full Screen)
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = StudyColors.Surface,
-            border = BorderStroke(1.dp, StudyColors.BorderSubtle),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(
-                    text = "Appearance",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = StudyColors.TextPrimary,
-                )
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    ThemeMode.entries.forEachIndexed { index, mode ->
-                        SegmentedButton(
-                            selected = appearance.themeMode == mode,
-                            onClick = { onSetThemeMode(mode) },
-                            shape = SegmentedButtonDefaults.itemShape(
-                                index = index,
-                                count = ThemeMode.entries.size,
-                            ),
-                            colors = SegmentedButtonDefaults.colors(
-                                activeContainerColor = StudyColors.FocusAccentDim,
-                                activeContentColor = StudyColors.TextPrimary,
-                                inactiveContainerColor = StudyColors.SurfaceElevated,
-                                inactiveContentColor = StudyColors.TextSecondary,
-                                activeBorderColor = StudyColors.FocusAccent,
-                                inactiveBorderColor = StudyColors.BorderSubtle,
-                            ),
-                        ) {
-                            Text(mode.label, maxLines = 1)
-                        }
-                    }
-                }
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(AccentPalette.entries, key = { it.name }) { palette ->
-                        val swatch = accentPreviewColor(palette, isDark = StudyColors.IsDark)
-                        FilterChip(
-                            selected = appearance.accentPalette == palette,
-                            onClick = { onSetAccentPalette(palette) },
-                            leadingIcon = {
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .clip(CircleShape)
-                                        .background(swatch)
-                                )
-                            },
-                            label = { Text(palette.label, maxLines = 1) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = StudyColors.FocusAccentDim,
-                                selectedLabelColor = StudyColors.TextPrimary,
-                                containerColor = StudyColors.SurfaceElevated,
-                                labelColor = StudyColors.TextSecondary,
-                            ),
-                        )
-                    }
-                }
-
-            }
-        }
-
-        TextButton(
-            onClick = {
-                val sourceUrl = Uri.parse("https://github.com/yi435/Zaman-offline-Android-study-timer")
-                try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, sourceUrl))
-                } catch (_: ActivityNotFoundException) {
-                    Toast.makeText(context, "No browser available", Toast.LENGTH_SHORT).show()
-                }
-            },
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        ) {
-            Text("Zaman on GitHub")
-            Spacer(modifier = Modifier.width(6.dp))
-            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
         }
     }
 
@@ -1095,7 +1019,11 @@ private fun SettingsToggleRow(
 
 
 @Composable
-private fun SettingsCard(title: String, content: @Composable () -> Unit) {
+private fun SettingsCard(
+    title: String? = null,
+    titleAction: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = StudyColors.Surface,
@@ -1103,7 +1031,21 @@ private fun SettingsCard(title: String, content: @Composable () -> Unit) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = StudyColors.TextPrimary)
+            if (title != null) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = StudyColors.TextPrimary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    titleAction?.invoke()
+                }
+            }
             content()
         }
     }
@@ -1112,23 +1054,54 @@ private fun SettingsCard(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun BreakSoundPicker(
     title: String,
-    description: String,
+    studySoundLabel: String,
     selected: BreakSound,
     onSelect: (BreakSound) -> Unit,
 ) {
     Text(title, style = MaterialTheme.typography.titleSmall, color = StudyColors.TextPrimary)
-    Text(description, style = MaterialTheme.typography.bodySmall, color = StudyColors.TextSecondary)
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(BreakSound.entries, key = { it.name }) { sound ->
-            FilterChip(selected = sound == selected, onClick = { onSelect(sound) }, label = { Text(sound.label) })
+            FilterChip(
+                selected = sound == selected,
+                onClick = { onSelect(sound) },
+                label = {
+                    Text(
+                        if (sound == BreakSound.DEFAULT) studySoundLabel else sound.label,
+                        modifier = Modifier.widthIn(max = 240.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = StudyColors.FocusAccentDim,
+                    selectedLabelColor = StudyColors.TextPrimary,
+                    containerColor = StudyColors.SurfaceElevated,
+                    labelColor = StudyColors.TextSecondary,
+                ),
+            )
         }
     }
 }
 
 
 @Composable
+private fun PreviewToneButton(enabled: Boolean, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(12.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+    ) {
+        Icon(Icons.AutoMirrored.Rounded.VolumeUp, contentDescription = null, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("Preview tone")
+    }
+}
+
+@Composable
 private fun StudyAudioCard(
     settings: StudyAudioSettings,
+    previewPlayer: AlertSoundPreviewPlayer,
     onImport: (Uri, (Boolean) -> Unit) -> Unit,
     onRemove: () -> Unit,
     onSetEnabled: (Boolean) -> Unit,
@@ -1148,7 +1121,17 @@ private fun StudyAudioCard(
         }
     }
 
-    SettingsCard("Background audio") {
+    SettingsCard(
+        "Background audio",
+        titleAction = {
+            PreviewToneButton(enabled = settings.trackId != null && !importing, onClick = {
+                settings.trackId?.let { id ->
+                    error = null
+                    previewPlayer.playStudyAudio(id, volume / 100f) { error = it }
+                }
+            })
+        },
+    ) {
         Text(
             "Loop an audio file during study. The file stays on this device.",
             style = MaterialTheme.typography.bodySmall,
@@ -1159,7 +1142,11 @@ private fun StudyAudioCard(
                 Text(if (settings.trackId == null) "Choose audio" else "Change audio")
             }
             if (settings.trackId != null) {
-                TextButton(onClick = { onRemove(); error = null }, enabled = !importing) { Text("Remove") }
+                TextButton(onClick = {
+                    previewPlayer.stop()
+                    onRemove()
+                    error = null
+                }, enabled = !importing) { Text("Remove") }
             }
         }
         error?.let { Text(it, color = StudyColors.DangerAccent) }

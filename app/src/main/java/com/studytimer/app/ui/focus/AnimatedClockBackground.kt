@@ -3,6 +3,7 @@ package com.studytimer.app.ui.focus
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Movie
 import android.graphics.drawable.AnimatedImageDrawable
 import android.os.Build
@@ -16,15 +17,24 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.withScale
 import androidx.core.graphics.withTranslation
 import com.studytimer.app.data.os.ClockAnimation
+import com.studytimer.app.domain.model.ClockBackgroundFraming
 
 @Composable
-internal fun AnimatedClockBackground(animation: ClockAnimation, modifier: Modifier) {
+internal fun AnimatedClockBackground(
+    animation: ClockAnimation,
+    framing: ClockBackgroundFraming,
+    modifier: Modifier,
+) {
     when (animation) {
         is ClockAnimation.Drawable -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             AndroidView(
                 modifier = modifier,
-                factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.CENTER_CROP } },
-                update = { it.setImageDrawable(animation.image) },
+                factory = { ClockGifImageView(it) },
+                update = { view ->
+                    if (view.drawable !== animation.image) view.setImageDrawable(animation.image)
+                    view.framing = framing
+                    view.updateMatrix()
+                },
             )
             DisposableEffect(animation) {
                 animation.image.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
@@ -35,7 +45,35 @@ internal fun AnimatedClockBackground(animation: ClockAnimation, modifier: Modifi
         is ClockAnimation.Legacy -> AndroidView(
             modifier = modifier,
             factory = { LegacyGifView(it, animation.movie) },
+            update = { it.framing = framing; it.invalidate() },
         )
+    }
+}
+
+private class ClockGifImageView(context: Context) : ImageView(context) {
+    var framing = ClockBackgroundFraming()
+
+    init {
+        scaleType = ScaleType.MATRIX
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        updateMatrix()
+    }
+
+    fun updateMatrix() {
+        val image = drawable ?: return
+        if (width == 0 || height == 0 || image.intrinsicWidth <= 0 || image.intrinsicHeight <= 0) return
+        val layout = framing.layout(image.intrinsicWidth, image.intrinsicHeight, width, height)
+        imageMatrix = Matrix().apply {
+            setScale(layout.scale, layout.scale)
+            postTranslate(
+                layout.freeWidth * if (framing.fill) framing.horizontal else 0.5f,
+                layout.freeHeight * if (framing.fill) framing.vertical else 0.5f,
+            )
+        }
     }
 }
 
@@ -43,6 +81,7 @@ internal fun AnimatedClockBackground(animation: ClockAnimation, modifier: Modifi
 @Suppress("DEPRECATION")
 private class LegacyGifView(context: Context, private val movie: Movie) : View(context) {
     private val startedAt = SystemClock.uptimeMillis()
+    var framing = ClockBackgroundFraming()
 
     init {
         setLayerType(LAYER_TYPE_SOFTWARE, null)
@@ -51,13 +90,13 @@ private class LegacyGifView(context: Context, private val movie: Movie) : View(c
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val scale = maxOf(width.toFloat() / movie.width(), height.toFloat() / movie.height())
-        val x = (width - movie.width() * scale) / 2
-        val y = (height - movie.height() * scale) / 2
+        val layout = framing.layout(movie.width(), movie.height(), width, height)
+        val x = layout.freeWidth * if (framing.fill) framing.horizontal else 0.5f
+        val y = layout.freeHeight * if (framing.fill) framing.vertical else 0.5f
         val elapsed = (SystemClock.uptimeMillis() - startedAt) % movie.duration().coerceAtLeast(1)
         movie.setTime(elapsed.toInt())
         canvas.withTranslation(x, y) {
-            withScale(scale, scale) { movie.draw(this, 0f, 0f) }
+            withScale(layout.scale, layout.scale) { movie.draw(this, 0f, 0f) }
         }
         if (windowVisibility == VISIBLE && isShown) postInvalidateDelayed(32)
     }

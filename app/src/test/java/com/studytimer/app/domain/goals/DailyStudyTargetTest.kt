@@ -5,6 +5,7 @@ import com.studytimer.app.domain.export.PortableBackupMedia
 import com.studytimer.app.domain.export.ZamanBackupCodec
 import com.studytimer.app.domain.export.ZamanBackupPayload
 import com.studytimer.app.domain.model.AlertSettings
+import com.studytimer.app.domain.model.ClockBackgroundFraming
 import com.studytimer.app.domain.model.BreakSound
 import com.studytimer.app.domain.model.AppearanceSettings
 import com.studytimer.app.domain.model.CompletionStatus
@@ -107,7 +108,11 @@ class DailyStudyTargetTest {
                 sessions = emptyList(),
                 goals = emptyList(),
                 preferences = TimerPreferencesSnapshot(),
-                appearance = AppearanceSettings(showStudyStreak = true, animateClockBackground = false),
+                appearance = AppearanceSettings(
+                    showStudyStreak = true,
+                    animateClockBackground = false,
+                    clockBackgroundFraming = ClockBackgroundFraming(horizontal = 0.8f),
+                ),
                 alerts = AlertSettings(breakStartSound = BreakSound.CHIME, breakEndSound = BreakSound.SILENT),
                 lastSelectedSubjectId = null,
                 dailyStudyTargetMinutes = 120,
@@ -121,6 +126,7 @@ class DailyStudyTargetTest {
         assertEquals(120, settings.dailyStudyTargetMinutes)
         assertTrue(settings.appearance.showStudyStreak)
         assertFalse(settings.appearance.animateClockBackground)
+        assertEquals(ClockBackgroundFraming(horizontal = 0.8f), settings.appearance.clockBackgroundFraming)
         assertEquals(BreakSound.CHIME, settings.alerts.breakStartSound)
         assertEquals(BreakSound.SILENT, settings.alerts.breakEndSound)
 

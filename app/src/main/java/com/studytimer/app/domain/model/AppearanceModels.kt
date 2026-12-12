@@ -81,6 +81,7 @@ data class AppearanceSettings(
     val quickPauseEnabled: Boolean = false,
     val showStudyStreak: Boolean = false,
     val animateClockBackground: Boolean = true,
+    val clockBackgroundFraming: ClockBackgroundFraming = ClockBackgroundFraming(),
 )
 
 fun resolveEffectiveClockBackground(

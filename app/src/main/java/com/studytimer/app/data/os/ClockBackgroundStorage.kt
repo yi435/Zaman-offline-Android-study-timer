@@ -37,7 +37,6 @@ internal sealed interface ClockAnimation {
  */
 object ClockBackgroundStorage {
     private const val FILE_NAME = "clock_background.jpg"
-    private const val TEMP_FILE_NAME = "clock_background.tmp"
     private const val MAX_DIMENSION_PX = 1920
     private const val MAX_GIF_DIMENSION_PX = 1024
 
@@ -49,49 +48,31 @@ object ClockBackgroundStorage {
         return file.exists() && file.length() > 0L
     }
 
-    suspend fun importFromUri(context: Context, uri: Uri): Boolean = withContext(Dispatchers.IO) {
-        val appContext = context.applicationContext
-        val tempFile = File(appContext.filesDir, TEMP_FILE_NAME)
-        val targetFile = backgroundFile(appContext)
-
-        val gif = runCatching {
-            appContext.contentResolver.openInputStream(uri)?.use(::hasGifSignature) == true
-        }.getOrDefault(false)
-        if (gif) {
-            return@withContext runCatching {
-                val input = appContext.contentResolver.openInputStream(uri) ?: return@runCatching false
-                input.use { copyGif(it, tempFile) }
-                if (!validGif(tempFile)) return@runCatching false
-                replaceAtomically(tempFile, targetFile)
-                true
-            }.getOrDefault(false).also { tempFile.delete() }
-        }
-
-        runCatching {
-            val bitmap = decodeScaledBitmap(appContext, uri) ?: return@runCatching false
-            try {
-                FileOutputStream(tempFile).use { out ->
-                    if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 88, out)) {
-                        return@runCatching false
+    internal suspend fun stageFromUri(context: Context, uri: Uri, stagedFile: File): Bitmap? =
+        withContext(Dispatchers.IO) {
+            val resolver = context.contentResolver
+            runCatching {
+                val isGif = resolver.openInputStream(uri)?.use(::hasGifSignature) ?: return@runCatching null
+                if (isGif) {
+                    val input = resolver.openInputStream(uri) ?: return@runCatching null
+                    input.use { copyGif(it, stagedFile) }
+                    if (!validGif(stagedFile)) return@runCatching null
+                } else {
+                    val bitmap = decodeScaledBitmap(context, uri) ?: return@runCatching null
+                    try {
+                        val compressed = FileOutputStream(stagedFile).use { output ->
+                            val written = bitmap.compress(Bitmap.CompressFormat.JPEG, 92, output)
+                            output.fd.sync()
+                            written
+                        }
+                        if (!compressed) return@runCatching null
+                    } finally {
+                        bitmap.recycle()
                     }
-                    out.flush()
-                    runCatching { out.fd.sync() }
                 }
-                replaceAtomically(tempFile, targetFile)
-                true
-            } finally {
-                bitmap.recycle()
-                if (tempFile.exists()) {
-                    tempFile.delete()
-                }
-            }
-        }.getOrElse {
-            if (tempFile.exists()) {
-                tempFile.delete()
-            }
-            false
+                BitmapFactory.decodeFile(stagedFile.absolutePath)
+            }.getOrNull()
         }
-    }
 
     private fun hasGifSignature(input: InputStream): Boolean {
         val signature = ByteArray(6)
@@ -133,8 +114,10 @@ object ClockBackgroundStorage {
         }
     }
 
-    internal suspend fun loadAnimation(context: Context): ClockAnimation? = withContext(Dispatchers.IO) {
-        val file = backgroundFile(context)
+    internal suspend fun loadAnimation(
+        context: Context,
+        file: File = backgroundFile(context),
+    ): ClockAnimation? = withContext(Dispatchers.IO) {
         runCatching {
             if (file.inputStream().use(::hasGifSignature)) decodeAnimation(file) else null
         }.getOrNull()

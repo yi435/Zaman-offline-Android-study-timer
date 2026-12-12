@@ -1,5 +1,6 @@
 package com.studytimer.app.ui.focus
 
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
@@ -86,7 +87,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
@@ -118,6 +119,7 @@ import androidx.compose.ui.unit.sp
 import com.studytimer.app.data.os.ClockBackgroundStorage
 import com.studytimer.app.data.os.ClockAnimation
 import com.studytimer.app.data.repository.SubjectMutationResult
+import com.studytimer.app.domain.model.ClockBackgroundFraming
 import com.studytimer.app.domain.model.ClockBackgroundStyle
 import com.studytimer.app.domain.model.ClockFontStyle
 import com.studytimer.app.domain.model.computeClockNumeralSizeSp
@@ -140,6 +142,7 @@ import com.studytimer.app.domain.validation.PomodoroPresetValidationResult
 import com.studytimer.app.ui.theme.StudyColors
 import com.studytimer.app.ui.theme.clockFontFamilyFor
 import com.studytimer.app.ui.theme.clockSurfaceSpecFor
+import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -166,8 +169,8 @@ fun FocusScreen(
     onSetClockFontStyle: (ClockFontStyle) -> Unit,
     onSetClockBackgroundStyle: (ClockBackgroundStyle) -> Unit,
     onSetKeepScreenOn: (Boolean) -> Unit,
-    onCustomBackgroundSaved: () -> Unit,
-    onCustomBackgroundRemoved: () -> Unit,
+    onCustomBackgroundSaved: suspend (Context, File, ClockBackgroundFraming) -> Boolean,
+    onCustomBackgroundRemoved: suspend (Context) -> Boolean,
     onSkipPhase: () -> Unit,
     onStopCycle: () -> Unit,
     onSelectMode: (TimerMode) -> Unit,
@@ -918,6 +921,8 @@ private fun PipClockView(
     }
 }
 
+private data class StagedClockPhoto(val file: File, val bitmap: Bitmap, val animation: ClockAnimation?)
+
 @Composable
 private fun FullScreenClockView(
     formattedTime: String,
@@ -930,8 +935,8 @@ private fun FullScreenClockView(
     onSetClockFontStyle: (ClockFontStyle) -> Unit,
     onSetClockBackgroundStyle: (ClockBackgroundStyle) -> Unit,
     onSetKeepScreenOn: (Boolean) -> Unit,
-    onCustomBackgroundSaved: () -> Unit,
-    onCustomBackgroundRemoved: () -> Unit,
+    onCustomBackgroundSaved: suspend (Context, File, ClockBackgroundFraming) -> Boolean,
+    onCustomBackgroundRemoved: suspend (Context) -> Boolean,
     onExitFullScreen: () -> Unit,
     onQuickPause: (() -> Unit)?,
     quickPauseLabel: String,
@@ -958,12 +963,19 @@ private fun FullScreenClockView(
     var controlsVisible by remember { mutableStateOf(false) }
     var activeChooser by remember { mutableStateOf(FullScreenChooser.NONE) }
     var showEntryHint by remember { mutableStateOf(true) }
-    var photoRevision by remember { mutableIntStateOf(0) }
     var customPhotoBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var clockAnimation by remember { mutableStateOf<ClockAnimation?>(null) }
     var photoStatusError by remember { mutableStateOf<String?>(null) }
+    var stagedPhoto by remember { mutableStateOf<StagedClockPhoto?>(null) }
+    var loadingPhoto by remember { mutableStateOf(false) }
+    var savingPhoto by remember { mutableStateOf(false) }
 
-    LaunchedEffect(appearance.hasCustomClockBackground, appearance.customClockBackgroundRevision, appearance.animateClockBackground, photoRevision) {
+    val stagedFile = stagedPhoto?.file
+    DisposableEffect(stagedFile) {
+        onDispose { ClockBackgroundStorage.discardStagedPhoto(stagedFile) }
+    }
+
+    LaunchedEffect(appearance.hasCustomClockBackground, appearance.customClockBackgroundRevision, appearance.animateClockBackground) {
         clockAnimation = if (appearance.hasCustomClockBackground && appearance.animateClockBackground) {
             ClockBackgroundStorage.loadAnimation(context)
         } else {
@@ -976,18 +988,27 @@ private fun FullScreenClockView(
         }
     }
 
-    val photoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri != null) {
+    val photoPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && !loadingPhoto && !savingPhoto) {
             photoStatusError = null
+            loadingPhoto = true
             scope.launch {
-                val ok = ClockBackgroundStorage.importFromUri(context, uri)
-                if (ok) {
-                    photoRevision += 1
-                    onCustomBackgroundSaved()
-                } else {
-                    photoStatusError = "Choose a readable photo, or a GIF up to 4 MiB and 1024 × 1024."
+                val file = runCatching { File.createTempFile("clock-preview-", ".tmp", context.cacheDir) }.getOrNull()
+                try {
+                    val bitmap = file?.let { ClockBackgroundStorage.stageFromUri(context, uri, it) }
+                    if (file == null || bitmap == null) {
+                        photoStatusError = "Choose a readable photo, or a GIF up to 4 MiB and 1024 × 1024."
+                    } else {
+                        val animation = if (appearance.animateClockBackground) {
+                            ClockBackgroundStorage.loadAnimation(context, file)
+                        } else {
+                            null
+                        }
+                        stagedPhoto = StagedClockPhoto(file, bitmap, animation)
+                    }
+                } finally {
+                    loadingPhoto = false
+                    if (stagedPhoto?.file != file) ClockBackgroundStorage.discardStagedPhoto(file)
                 }
             }
         }
@@ -1013,17 +1034,61 @@ private fun FullScreenClockView(
     )
     val surfaceSpec = clockSurfaceSpecFor(effectiveBg)
     val clockFontFamily = clockFontFamilyFor(appearance.clockFontStyle)
-    val clockSizeSp = computeClockNumeralSizeSp(
+    val naturalClockSizeSp = computeClockNumeralSizeSp(
         formattedTime = formattedTime,
         fontStyle = appearance.clockFontStyle,
         isFullScreen = true,
         isCompactWidth = isCompactWidth,
-    ).let { size ->
-        when {
-            shortScreen && activeChooser != FullScreenChooser.NONE -> size.coerceAtMost(48)
-            shortScreen && controlsVisible && configuration.screenHeightDp < 340 -> size.coerceAtMost(76)
-            else -> size
-        }
+    )
+    val clockSizeSp = when {
+        shortScreen && activeChooser != FullScreenChooser.NONE -> naturalClockSizeSp.coerceAtMost(48)
+        shortScreen && controlsVisible && configuration.screenHeightDp < 340 -> naturalClockSizeSp.coerceAtMost(76)
+        else -> naturalClockSizeSp
+    }
+
+    val clockTextStyle = MaterialTheme.typography.displayLarge.copy(
+        fontFamily = clockFontFamily,
+        fontSize = clockSizeSp.sp,
+        lineHeight = (clockSizeSp + 8).sp,
+        fontFeatureSettings = "tnum",
+    )
+
+    stagedPhoto?.let { draft ->
+        val customSurface = clockSurfaceSpecFor(ClockBackgroundStyle.CUSTOM_PHOTO)
+        ClockBackgroundPreview(
+            bitmap = draft.bitmap,
+            animation = draft.animation,
+            formattedTime = formattedTime,
+            clockStyle = clockTextStyle.copy(
+                fontSize = naturalClockSizeSp.sp,
+                lineHeight = (naturalClockSizeSp + 8).sp,
+            ),
+            clockColor = customSurface.primaryText,
+            background = Brush.verticalGradient(listOf(customSurface.background, customSurface.backgroundBottom)),
+            scrim = customSurface.scrimColor,
+            saving = savingPhoto,
+            onDismiss = { stagedPhoto = null },
+            onSave = { framing ->
+                if (!savingPhoto) {
+                    savingPhoto = true
+                    scope.launch {
+                        try {
+                            val saved = onCustomBackgroundSaved(context, draft.file, framing)
+                            if (saved) {
+                                activeChooser = FullScreenChooser.NONE
+                                controlsVisible = false
+                                showEntryHint = false
+                            } else {
+                                photoStatusError = "Could not save the clock background."
+                            }
+                            stagedPhoto = null
+                        } finally {
+                            savingPhoto = false
+                        }
+                    }
+                }
+            },
+        )
     }
 
     val clockColor = surfaceSpec.primaryText
@@ -1038,26 +1103,16 @@ private fun FullScreenClockView(
                 )
             ),
     ) {
-        // Optional user-imported local photo background + guaranteed legibility scrim
-        if (effectiveBg == ClockBackgroundStyle.CUSTOM_PHOTO && customPhotoBitmap != null) {
-            val animation = clockAnimation
-            if (animation != null) {
-                androidx.compose.runtime.key(animation) {
-                    AnimatedClockBackground(animation, Modifier.fillMaxSize())
-                }
-            } else {
-                Image(
-                    bitmap = customPhotoBitmap!!.asImageBitmap(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
+        if (effectiveBg == ClockBackgroundStyle.CUSTOM_PHOTO) {
+            customPhotoBitmap?.let { bitmap ->
+                ClockBackgroundImage(
+                    bitmap = bitmap,
+                    animation = clockAnimation,
+                    framing = appearance.clockBackgroundFraming,
+                    scrim = surfaceSpec.scrimColor,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(surfaceSpec.scrimColor),
-            )
         }
 
         Box(
@@ -1134,12 +1189,7 @@ private fun FullScreenClockView(
                     }
                     Text(
                         text = formattedTime,
-                        style = MaterialTheme.typography.displayLarge.copy(
-                            fontFamily = clockFontFamily,
-                            fontSize = clockSizeSp.sp,
-                            lineHeight = (clockSizeSp + 8).sp,
-                            fontFeatureSettings = "tnum",
-                        ),
+                        style = clockTextStyle,
                         color = clockColor,
                         maxLines = 1,
                         softWrap = false,
@@ -1183,13 +1233,18 @@ private fun FullScreenClockView(
                         clockFontStyle = appearance.clockFontStyle,
                         photoError = photoStatusError,
                         onSelectBackground = onSetClockBackgroundStyle,
-                        onImportPhoto = { photoPickerLauncher.launch(arrayOf("image/*")) },
+                        onImportPhoto = {
+                            if (!loadingPhoto && !savingPhoto) photoPickerLauncher.launch(arrayOf("image/*"))
+                        },
                         onRemovePhoto = {
                             photoStatusError = null
                             scope.launch {
-                                ClockBackgroundStorage.clear(context)
-                                photoRevision += 1
-                                onCustomBackgroundRemoved()
+                                if (onCustomBackgroundRemoved(context)) {
+                                    customPhotoBitmap = null
+                                    clockAnimation = null
+                                } else {
+                                    photoStatusError = "Could not remove the clock background."
+                                }
                             }
                         },
                     )
@@ -2184,6 +2239,10 @@ private fun FocusActionControls(
             }
 
             TimerStatus.PAUSED -> {
+                var showResetChoices by remember { mutableStateOf(false) }
+                val resetPaused = {
+                    if (display.mode == TimerMode.POMODORO) showResetChoices = true else onReset()
+                }
                 Button(
                     onClick = onResume,
                     modifier = Modifier
@@ -2250,7 +2309,7 @@ private fun FocusActionControls(
                             }
                         }
                         OutlinedButton(
-                            onClick = onReset,
+                            onClick = resetPaused,
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(14.dp),
                         ) {
@@ -2274,7 +2333,7 @@ private fun FocusActionControls(
                             Text(if (isOpenEndedBreak) "Back to Focus" else "Skip Break", maxLines = 1)
                         }
                         OutlinedButton(
-                            onClick = onReset,
+                            onClick = resetPaused,
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(14.dp),
                         ) {
@@ -2285,11 +2344,24 @@ private fun FocusActionControls(
                     }
                 }
 
-                if (display.mode == TimerMode.POMODORO) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    TextButton(onClick = onStopCycle) {
-                        Text("Stop & Reset Pomodoro Cycle", color = StudyColors.TextSecondary)
-                    }
+                if (showResetChoices) {
+                    AlertDialog(
+                        onDismissRequest = { showResetChoices = false },
+                        title = { Text("Reset Pomodoro?") },
+                        text = { Text("Reset the current phase or start the entire cycle over.") },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                showResetChoices = false
+                                onReset()
+                            }) { Text("Reset phase") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = {
+                                showResetChoices = false
+                                onStopCycle()
+                            }) { Text("Reset cycle") }
+                        },
+                    )
                 }
             }
         }

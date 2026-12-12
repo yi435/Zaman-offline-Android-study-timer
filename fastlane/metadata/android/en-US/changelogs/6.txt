@@ -1,0 +1,1 @@
+Preview photo and GIF clock backgrounds before saving. Fit the whole image or adjust the crop. Notification and sound settings take less space, background audio has a preview, and Stats defaults to rolling periods on fresh installs.
