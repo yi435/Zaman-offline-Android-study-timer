@@ -144,32 +144,6 @@ class TimerNotificationHelper(context: Context) : TimerNotifier {
         postAlert(completionId.hashCode(), title, body, alertSettings)
     }
 
-    fun sendTestNotification(settings: AlertSettings): String? {
-        if (!notificationsEnabled()) return "Enable notifications to test a background alert."
-
-        ensureChannels(settings)
-        val (spec, _) = resolveVerifiedChannelAndSound(settings)
-        val manager = context.getSystemService(NotificationManager::class.java)
-        val channel = manager?.getNotificationChannel(spec.channelId)
-        if (channel?.importance == NotificationManager.IMPORTANCE_NONE) {
-            return "This timer notification category is blocked in Android settings."
-        }
-
-        val posted = postAlert(
-            TEST_ALERT_ID,
-            "Zaman test notification",
-            "Timer alerts use this notification category.",
-            settings,
-        )
-        return when {
-            !posted -> "Android notifications are unavailable."
-            spec.sound != CompletionSound.SILENT &&
-                (channel == null || channel.sound == null || channel.importance < NotificationManager.IMPORTANCE_DEFAULT) ->
-                "Android has muted this timer notification category."
-            else -> null
-        }
-    }
-
     private fun notificationsEnabled(): Boolean =
         NotificationManagerCompat.from(context).areNotificationsEnabled()
 
@@ -353,7 +327,6 @@ class TimerNotificationHelper(context: Context) : TimerNotifier {
     }
 
     companion object {
-        private const val TEST_ALERT_ID = 2004
         const val ONGOING_NOTIFICATION_TAG = "zaman_ongoing_timer"
         const val ONGOING_NOTIFICATION_ID = 2002
     }

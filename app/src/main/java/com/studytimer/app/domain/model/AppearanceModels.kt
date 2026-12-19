@@ -18,18 +18,18 @@ enum class ThemeMode(val label: String) {
 }
 
 enum class AccentPalette(val label: String) {
-    AMBER("Amber"),
-    TERRACOTTA("Terracotta"),
-    SAGE("Sage"),
-    EMERALD("Emerald"),
-    INDIGO("Indigo"),
-    SLATE("Slate"),
-    PLUM("Plum"),
-    ROSE("Rose");
+    ROSE("Rose"),
+    AMBER("Gold"),
+    TERRACOTTA("Orange"),
+    SAGE("Green"),
+    EMERALD("Mint"),
+    INDIGO("Blue"),
+    SLATE("Sky blue"),
+    PLUM("Purple");
 
     companion object {
         fun fromStored(raw: String?): AccentPalette =
-            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: AMBER
+            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: ROSE
     }
 }
 
@@ -70,7 +70,7 @@ enum class ClockBackgroundStyle(val label: String) {
 
 data class AppearanceSettings(
     val themeMode: ThemeMode = ThemeMode.DARK,
-    val accentPalette: AccentPalette = AccentPalette.AMBER,
+    val accentPalette: AccentPalette = AccentPalette.ROSE,
     val keepScreenOnWhileRunning: Boolean = false,
     val clockFontStyle: ClockFontStyle = ClockFontStyle.EDITORIAL_SERIF,
     val clockBackgroundStyle: ClockBackgroundStyle = ClockBackgroundStyle.WARM_INK,
@@ -78,8 +78,8 @@ data class AppearanceSettings(
     val customClockBackgroundRevision: Long = 0L,
     val pipOnHomeFromFullScreenEnabled: Boolean = true,
     val startInFullScreenEnabled: Boolean = false,
-    val quickPauseEnabled: Boolean = false,
-    val showStudyStreak: Boolean = false,
+    val quickPauseEnabled: Boolean = true,
+    val showStudyStreak: Boolean = true,
     val animateClockBackground: Boolean = true,
     val clockBackgroundFraming: ClockBackgroundFraming = ClockBackgroundFraming(),
 )

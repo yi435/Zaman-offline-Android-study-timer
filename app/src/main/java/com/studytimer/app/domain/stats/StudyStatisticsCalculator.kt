@@ -15,8 +15,8 @@ import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
 enum class StatsPeriodMode(val label: String) {
-    CALENDAR("Calendar"),
-    ROLLING("Rolling");
+    ROLLING("Rolling"),
+    CALENDAR("Calendar");
 
     companion object {
         fun fromStored(raw: String?, fallback: StatsPeriodMode = ROLLING): StatsPeriodMode =

@@ -68,14 +68,14 @@ class OngoingTimerAndPipTest {
         assertEquals(nowWall + defaultPolicy.focusDurationMs, pomoSpec.chronometerBaseWallMs)
         assertEquals(listOf(OngoingNotificationAction.PAUSE, OngoingNotificationAction.FINISH), pomoSpec.actions)
 
-        // Pomodoro SHORT_BREAK RUNNING -> PAUSE ONLY (no FINISH on break!)
+        // A running break shows the clock without study controls.
         val breakState = pomoRunning.copy(
             phase = TimerPhase.SHORT_BREAK,
             plannedDurationMs = defaultPolicy.shortBreakDurationMs,
             remainingAtAnchorMs = defaultPolicy.shortBreakDurationMs,
         )
         val breakSpec = OngoingTimerNotificationResolver.resolve(breakState, sample)!!
-        assertEquals(listOf(OngoingNotificationAction.PAUSE), breakSpec.actions)
+        assertTrue(breakSpec.actions.isEmpty())
 
         // Ongoing channel is strictly separate from all completion alert channels
         CompletionSound.entries.forEach { sound ->

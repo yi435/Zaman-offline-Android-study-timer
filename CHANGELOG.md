@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0
+
+Version code 8.
+
+- Take a timed break, add more minutes, or choose No limit and come back when you're ready.
+- See break time separately in History. Pausing the timer doesn't count as a break.
+- Open Do Not Disturb next to Awake on the full-screen clock.
+- Turn notifications on or off in Settings. New installs start with a dark theme, a rose accent, Quick Pause, automatic breaks and daily goal streaks.
+
 ## 1.1.1
 
 Version code 7.

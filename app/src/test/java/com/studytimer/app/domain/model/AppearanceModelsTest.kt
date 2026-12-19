@@ -11,11 +11,20 @@ class AppearanceModelsTest {
     fun defaultsPreserveDarkFirstReadingRoomStyleAndKeepScreenOnDisabled() {
         val defaults = AppearanceSettings()
         assertEquals(ThemeMode.DARK, defaults.themeMode)
-        assertEquals(AccentPalette.AMBER, defaults.accentPalette)
+        assertEquals(AccentPalette.ROSE, defaults.accentPalette)
+        assertTrue(defaults.quickPauseEnabled)
+        assertTrue(defaults.showStudyStreak)
         assertEquals(ClockFontStyle.EDITORIAL_SERIF, defaults.clockFontStyle)
         assertEquals(ClockBackgroundStyle.WARM_INK, defaults.clockBackgroundStyle)
         assertFalse(defaults.hasCustomClockBackground)
         assertFalse(defaults.keepScreenOnWhileRunning)
+    }
+
+    @Test
+    fun newTimersStartBreaksButAnExplicitOptOutWins() {
+        assertTrue(TimerPreferencesSnapshot().effectivePolicy.autoStartBreak)
+        assertFalse(TimerPreferencesSnapshot(globalAutoStartBreak = false).effectivePolicy.autoStartBreak)
+        assertFalse(TimerPreferencesSnapshot().effectivePolicy.autoStartNextFocus)
     }
 
     @Test
@@ -46,8 +55,9 @@ class AppearanceModelsTest {
         assertEquals(AccentPalette.SAGE, AccentPalette.fromStored("SAGE"))
         assertEquals(AccentPalette.SLATE, AccentPalette.fromStored("slate"))
         assertEquals(AccentPalette.PLUM, AccentPalette.fromStored("PLUM"))
-        assertEquals(AccentPalette.AMBER, AccentPalette.fromStored(null))
-        assertEquals(AccentPalette.AMBER, AccentPalette.fromStored("unknown"))
+        assertEquals(AccentPalette.ROSE, AccentPalette.fromStored(null))
+        assertEquals(AccentPalette.AMBER, AccentPalette.fromStored("AMBER"))
+        assertEquals(AccentPalette.ROSE, AccentPalette.fromStored("unknown"))
 
         // Clock fonts
         assertEquals(8, ClockFontStyle.entries.size)

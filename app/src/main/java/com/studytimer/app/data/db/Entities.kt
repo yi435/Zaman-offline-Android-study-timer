@@ -1,5 +1,6 @@
 package com.studytimer.app.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -31,6 +32,8 @@ data class ActiveTimerStateEntity(
     val startedWallClockMs: Long?,
     val completedFocusCountInCycle: Int,
     val recoveryNotice: String,
+    val breakOwnerId: String? = null,
+    @ColumnInfo(defaultValue = "0") val breakDurationMs: Long = 0L,
 ) {
     fun toDomain(): ActiveTimerState = ActiveTimerState(
         mode = TimerMode.valueOf(mode),
@@ -41,6 +44,8 @@ data class ActiveTimerStateEntity(
         plannedDurationMs = plannedDurationMs,
         remainingAtAnchorMs = remainingAtAnchorMs,
         accumulatedElapsedMs = accumulatedElapsedMs,
+        breakDurationMs = breakDurationMs,
+        breakOwnerId = breakOwnerId,
         anchorElapsedRealtimeMs = anchorElapsedRealtimeMs,
         anchorWallClockMs = anchorWallClockMs,
         anchorBootCount = anchorBootCount,
@@ -62,6 +67,8 @@ data class ActiveTimerStateEntity(
             plannedDurationMs = state.plannedDurationMs,
             remainingAtAnchorMs = state.remainingAtAnchorMs,
             accumulatedElapsedMs = state.accumulatedElapsedMs,
+            breakDurationMs = state.breakDurationMs,
+            breakOwnerId = state.breakOwnerId,
             anchorElapsedRealtimeMs = state.anchorElapsedRealtimeMs,
             anchorWallClockMs = state.anchorWallClockMs,
             anchorBootCount = state.anchorBootCount,
@@ -82,6 +89,7 @@ data class CompletionDraftEntity(
     val endedAtWallMs: Long,
     val plannedDurationMs: Long,
     val actualDurationMs: Long,
+    @ColumnInfo(defaultValue = "0") val breakDurationMs: Long = 0L,
     val createdAtWallMs: Long,
 ) {
     fun toDomain(): CompletionDraft = CompletionDraft(
@@ -93,6 +101,7 @@ data class CompletionDraftEntity(
         endedAtWallMs = endedAtWallMs,
         plannedDurationMs = plannedDurationMs,
         actualDurationMs = actualDurationMs,
+        breakDurationMs = breakDurationMs,
         createdAtWallMs = createdAtWallMs,
     )
 
@@ -106,6 +115,7 @@ data class CompletionDraftEntity(
             endedAtWallMs = draft.endedAtWallMs,
             plannedDurationMs = draft.plannedDurationMs,
             actualDurationMs = draft.actualDurationMs,
+            breakDurationMs = draft.breakDurationMs,
             createdAtWallMs = draft.createdAtWallMs,
         )
     }
@@ -165,6 +175,7 @@ data class StudySessionEntity(
     val topic: String?,
     val notes: String?,
     val isManualEntry: Boolean,
+    @ColumnInfo(defaultValue = "0") val breakDurationMs: Long = 0L,
 ) {
     fun toDomain(): StudySession = StudySession(
         id = id,
@@ -178,6 +189,7 @@ data class StudySessionEntity(
         topic = topic,
         notes = notes,
         isManualEntry = isManualEntry,
+        breakDurationMs = breakDurationMs,
     )
 
     companion object {
@@ -193,6 +205,7 @@ data class StudySessionEntity(
             topic = session.topic,
             notes = session.notes,
             isManualEntry = session.isManualEntry,
+            breakDurationMs = session.breakDurationMs,
         )
     }
 }

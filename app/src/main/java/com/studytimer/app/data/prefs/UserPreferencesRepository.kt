@@ -77,7 +77,7 @@ class UserPreferencesRepository(
                 TimerPresetValidator.MIN_COUNTDOWN_MINUTES,
                 TimerPresetValidator.MAX_COUNTDOWN_MINUTES,
             ),
-            autoStartBreak = prefs[KEY_AUTO_START_BREAK] ?: false,
+            autoStartBreak = prefs[KEY_AUTO_START_BREAK] ?: TimerConfig.CLASSIC_DEFAULT.autoStartBreak,
             autoStartNextFocus = prefs[KEY_AUTO_START_NEXT_FOCUS] ?: false,
         )
         val oneSessionOverride = OneSessionOverrideCodec.decode(prefs[KEY_ONE_SESSION_OVERRIDE])
@@ -114,8 +114,8 @@ class UserPreferencesRepository(
             clockBackgroundFraming = ClockBackgroundFraming.decode(prefs[KEY_CLOCK_BACKGROUND_FRAMING]),
             pipOnHomeFromFullScreenEnabled = prefs[KEY_PIP_ON_HOME_FROM_FULLSCREEN] ?: true,
             startInFullScreenEnabled = prefs[KEY_START_IN_FULLSCREEN] ?: false,
-            quickPauseEnabled = prefs[KEY_QUICK_PAUSE] ?: false,
-            showStudyStreak = prefs[KEY_SHOW_STREAK] ?: false,
+            quickPauseEnabled = prefs[KEY_QUICK_PAUSE] ?: true,
+            showStudyStreak = prefs[KEY_SHOW_STREAK] ?: true,
             animateClockBackground = prefs[KEY_ANIMATE_CLOCK_BACKGROUND] ?: true,
         )
     }
@@ -711,7 +711,7 @@ class UserPreferencesRepository(
                 prefs[KEY_LONG_BREAK_MINUTES] = base.longBreakMinutes
                 prefs[KEY_LONG_BREAK_INTERVAL] = base.longBreakInterval
                 prefs[KEY_CUSTOM_COUNTDOWN_MINUTES] = base.customCountdownMinutes
-                prefs[KEY_AUTO_START_BREAK] = settings.globalAutoStartBreak ?: false
+                prefs[KEY_AUTO_START_BREAK] = settings.globalAutoStartBreak ?: base.autoStartBreak
                 prefs[KEY_AUTO_START_NEXT_FOCUS] = settings.globalAutoStartNextFocus ?: false
 
                 if (settings.globalAutoStartBreak != null) {

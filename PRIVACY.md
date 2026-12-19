@@ -16,6 +16,8 @@ When you choose a clock photo or an alert sound, Zaman copies it into private st
 
 On Android 13 and later, notification permission lets Zaman display timer controls and completion alerts. Their visibility on the lock screen follows your Android notification settings. Android’s exact alarm access lets timed sessions finish on schedule in the background. With that access off, Android may deliver the alarm later. After a reboot the app checks whether it needs to reschedule a timer.
 
+The DND button opens Android’s Do Not Disturb settings. If you’ve already given Zaman access, you can use it to silence interruptions during focus. Zaman removes its own rule when you pause, take a break or finish.
+
 ## Deletion
 
 You can delete individual sessions and subjects or discard drafts. **Erase Study Data** clears study records and subject goals and stops the timer. It keeps your daily target, timer presets, appearance, and imported media. To remove all private app data, use Android’s **Clear storage** or uninstall Zaman. Delete exported backup files separately wherever you saved them.

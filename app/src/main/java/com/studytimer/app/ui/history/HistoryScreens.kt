@@ -296,7 +296,7 @@ fun StatsOverviewScreen(
             item(key = "empty_recent_range") {
                 EmptyStateCard(
                     title = "No sessions in ${uiState.stats.rangeLabel}",
-                    message = "Switch the range above or view all saved sessions in History.",
+                    message = "Try another date range or open History.",
                     actionLabel = "See all",
                     onAction = onOpenHistory,
                 )
@@ -474,7 +474,7 @@ fun SessionHistoryScreen(
             ) {
                 EmptyStateCard(
                     title = "No saved sessions yet",
-                    message = "Sessions saved from Focus or added manually will appear here in chronological order.",
+                    message = "Saved sessions appear here.",
                     actionLabel = "Back to Stats",
                     onAction = onBack,
                 )
@@ -488,7 +488,7 @@ fun SessionHistoryScreen(
             ) {
                 EmptyStateCard(
                     title = "No ${selectedModeFilter.label} sessions",
-                    message = "No saved sessions match the ${selectedModeFilter.label} filter.",
+                    message = "No ${selectedModeFilter.label} sessions.",
                     actionLabel = "Show all",
                     onAction = { selectedModeFilter = HistoryModeFilter.ALL },
                 )
@@ -593,7 +593,7 @@ fun SubjectsScreen(
             ) {
                 EmptyStateCard(
                     title = "No subjects yet",
-                    message = "Create subjects to label sessions during quick save, manual entry, or editing.",
+                    message = "Add a subject to label your sessions.",
                     actionLabel = "Add Subject",
                     onAction = { showAddDialog = true },
                 )
@@ -697,10 +697,10 @@ fun SubjectsScreen(
 
     deletingSubject?.let { target ->
         val countText = when (val c = deletingAffectedCount) {
-            null -> "Any saved sessions using this subject will be kept with no subject assigned."
+            null -> "Sessions will stay, without this subject."
             0 -> "No saved sessions currently use this subject."
-            1 -> "1 saved session uses this subject. It will be kept with no subject assigned."
-            else -> "$c saved sessions use this subject. They will be kept with no subject assigned."
+            1 -> "One session will keep its time but lose this subject."
+            else -> "$c sessions will keep their time but lose this subject."
         }
         AlertDialog(
             onDismissRequest = { deletingSubject = null },
@@ -824,6 +824,18 @@ private fun SessionHistoryCard(
                         style = MaterialTheme.typography.titleMedium,
                         color = StudyColors.TextPrimary,
                     )
+                    if (session.breakDurationMs > 0L) {
+                        val time = when {
+                            session.breakDurationMs < 1_000L -> "<1s"
+                            session.breakDurationMs < 60_000L -> formatReadableDuration(session.breakDurationMs)
+                            else -> formatExactDuration(session.breakDurationMs).removeSuffix(" 00s")
+                        }
+                        Text(
+                            text = "Break · $time",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = StudyColors.BreakAccent,
+                        )
+                    }
                     Text(
                         text = formatSessionDateTime(session.endedAtWallMs),
                         style = MaterialTheme.typography.bodyMedium,
@@ -1150,13 +1162,13 @@ private fun SessionEditorSheet(
                         val wallSpanMs = existingSession.endedAtWallMs - existingSession.startedAtWallMs
                         if (wallSpanMs > existingSession.durationMs + 1_000L) {
                             Text(
-                                text = "Includes paused time; exact timing is preserved unless changed below.",
+                                text = "Study time excludes pauses and breaks.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = StudyColors.TextMuted,
                             )
                         } else {
                             Text(
-                                text = "Exact duration and timestamps are preserved unless you opt to change them.",
+                                text = "Times stay the same unless you edit them.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = StudyColors.TextMuted,
                             )
@@ -1767,9 +1779,9 @@ private fun StudyGoalsSheet(
                                 )
                                 Text(
                                     text = if (subjects.isEmpty()) {
-                                        "Create a subject first, then set a study target for 1 day, 7 days, 1 month, 3 months, or custom days."
+                                        "Add a subject before setting a goal."
                                     } else {
-                                        "Set a subject target for 1 day, 7 days, 1 month, 3 months, or custom days. Progress counts saved sessions by completion time."
+                                        "Sessions count toward goals when they end."
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = StudyColors.TextSecondary,
@@ -2302,7 +2314,7 @@ private fun DailyStudyTargetDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Counts all saved sessions today across subjects and modes.",
+                    text = "All study time saved today.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = StudyColors.TextSecondary,
                 )

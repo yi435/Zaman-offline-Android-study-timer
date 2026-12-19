@@ -84,6 +84,7 @@ data class FocusUiState(
     val exactAlarmBannerDismissed: Boolean = false,
     val lastAlarmPrecision: AlarmSchedulePrecision? = null,
     val isModeSwitchAllowed: Boolean = true,
+    val focusDoNotDisturbActive: Boolean = false,
 )
 
 class FocusViewModel(
@@ -133,6 +134,7 @@ class FocusViewModel(
         repository.exactAlarmGranted,
         exactAlarmBannerDismissed,
         repository.lastAlarmPrecision,
+        repository.focusDoNotDisturbActive,
         tickerFlow,
     ) { values ->
         val activeState = values[0] as ActiveTimerState
@@ -157,6 +159,7 @@ class FocusViewModel(
         if (
             activeState.status == TimerStatus.RUNNING &&
             activeState.phase != TimerPhase.STOPWATCH &&
+            !activeState.isUntimedBreak &&
             display.displayMs == 0L &&
             activeState.segmentId != null &&
             activeState.segmentId != lastAutoReconciledSegmentId
@@ -168,7 +171,7 @@ class FocusViewModel(
         }
 
         val pendingNextPhase = activeState.status != TimerStatus.IDLE &&
-            activeState.mode != TimerMode.STOPWATCH &&
+            (activeState.phase == TimerPhase.FOCUS || activeState.phase == TimerPhase.CUSTOM_COUNTDOWN) &&
             activeState.plannedDurationMs != policy.durationFor(activeState.phase)
 
         FocusUiState(
@@ -195,6 +198,7 @@ class FocusViewModel(
             exactAlarmBannerDismissed = dismissed,
             lastAlarmPrecision = precision,
             isModeSwitchAllowed = activeState.status == TimerStatus.IDLE,
+            focusDoNotDisturbActive = values[7] as Boolean,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -258,9 +262,15 @@ class FocusViewModel(
 
     suspend fun onCustomBackgroundRemoved(context: Context) = repository.removeClockBackground(context)
 
-    fun onStartOpenBreak(durationMinutes: Int) = viewModelScope.launch {
+    fun onStartOpenBreak(durationMinutes: Int?) = viewModelScope.launch {
         repository.startOpenBreak(durationMinutes)
     }
+
+    fun onExtendBreak(segmentId: String, minutes: Int) = viewModelScope.launch {
+        repository.extendBreak(segmentId, minutes)
+    }
+
+    suspend fun toggleFocusDoNotDisturb() = repository.toggleFocusDoNotDisturb()
 
     fun onClearOneSessionOverride() = viewModelScope.launch {
         repository.clearOneSessionOverride()

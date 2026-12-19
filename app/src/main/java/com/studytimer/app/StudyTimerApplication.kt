@@ -7,6 +7,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.studytimer.app.data.db.StudyTimerDatabase
 import com.studytimer.app.data.os.AndroidAlarmScheduler
 import com.studytimer.app.data.os.AndroidClockProvider
+import com.studytimer.app.data.os.FocusDoNotDisturb
 import com.studytimer.app.data.os.TimerNotificationHelper
 import com.studytimer.app.data.prefs.UserPreferencesRepository
 import com.studytimer.app.data.repository.TimerRepository
@@ -52,6 +53,7 @@ class StudyTimerApplication : Application() {
             clockProvider = clockProvider,
             alarmScheduler = AndroidAlarmScheduler(this),
             notifier = notificationHelper,
+            focusDoNotDisturb = FocusDoNotDisturb(this),
         )
         studyHistoryRepository = com.studytimer.app.data.repository.StudyHistoryRepository(
             database = database,

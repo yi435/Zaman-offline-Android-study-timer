@@ -27,7 +27,7 @@ data class OngoingTimerNotificationSpec(
  * - Returns `null` when [TimerStatus.IDLE] so any active ongoing notification is cleared.
  * - Uses OS-driven chronometer timestamps (`nowWallMs +/- remaining/elapsed`) while RUNNING so
  *   zero polling or foreground service is required.
- * - Exposes `Pause` while RUNNING, `Resume` while PAUSED, and `Finish` strictly on study phases
+ * - Exposes `Pause` during study, `Resume` while PAUSED, and `Finish` strictly on study phases
  *   (`STOPWATCH`, `FOCUS`, `CUSTOM_COUNTDOWN`) — never on breaks.
  * - Embeds the exact [TimerActionTarget] so stale taps from an older phase/generation are safely
  *   ignored.
@@ -62,7 +62,7 @@ object OngoingTimerNotificationResolver {
             }
         }
 
-        val isCountUp = state.phase == TimerPhase.STOPWATCH
+        val isCountUp = state.phase == TimerPhase.STOPWATCH || state.isUntimedBreak
         val display = TimerEngine().computeDisplay(state, sample, TimerPolicy())
         val running = state.status == TimerStatus.RUNNING
 
@@ -79,7 +79,8 @@ object OngoingTimerNotificationResolver {
         }
 
         val actions = buildList {
-            if (running) add(OngoingNotificationAction.PAUSE) else add(OngoingNotificationAction.RESUME)
+            if (!running) add(OngoingNotificationAction.RESUME)
+            else if (isStudyPhase) add(OngoingNotificationAction.PAUSE)
             if (isStudyPhase) add(OngoingNotificationAction.FINISH)
         }
 

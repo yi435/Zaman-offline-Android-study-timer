@@ -46,7 +46,7 @@ data class TimerConfig(
     val longBreakMinutes: Int = 15,
     val longBreakInterval: Int = 4,
     val customCountdownMinutes: Int = 30,
-    val autoStartBreak: Boolean = false,
+    val autoStartBreak: Boolean = true,
     val autoStartNextFocus: Boolean = false,
 ) {
     val pomodoroTiming: PomodoroTiming

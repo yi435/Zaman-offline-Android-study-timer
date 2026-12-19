@@ -280,7 +280,7 @@ fun buildStudyPalette(
 }
 
 private val LocalStudyPalette = staticCompositionLocalOf {
-    buildStudyPalette(isDark = true, accent = AccentPalette.AMBER)
+    buildStudyPalette(isDark = true, accent = AccentPalette.ROSE)
 }
 
 object StudyColors {
@@ -350,7 +350,7 @@ private val StudyTypography = Typography(
 @Composable
 fun StudyTimerTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
-    accentPalette: AccentPalette = AccentPalette.AMBER,
+    accentPalette: AccentPalette = AccentPalette.ROSE,
     content: @Composable () -> Unit,
 ) {
     val isDark = themeMode.resolvesToDark(isSystemInDarkTheme())

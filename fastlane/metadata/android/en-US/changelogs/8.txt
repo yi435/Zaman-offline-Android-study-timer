@@ -1,0 +1,1 @@
+Set a break timer, add more minutes or choose No limit. History now shows break time separately from study time. Pauses don't count as breaks. Open Do Not Disturb from the full-screen clock and manage notifications in Settings.

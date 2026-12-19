@@ -30,6 +30,9 @@ interface CompletionDraftDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIgnore(entity: CompletionDraftEntity): Long
 
+    @Query("UPDATE completion_drafts SET breakDurationMs = breakDurationMs + :durationMs WHERE completionId = :completionId")
+    suspend fun addBreakTime(completionId: String, durationMs: Long): Int
+
     @Query("DELETE FROM completion_drafts WHERE completionId = :completionId")
     suspend fun deleteById(completionId: String): Int
 
@@ -59,6 +62,9 @@ interface StudySessionDao {
 
     @Query("SELECT * FROM study_sessions ORDER BY endedAtWallMs DESC")
     suspend fun getAll(): List<StudySessionEntity>
+
+    @Query("UPDATE study_sessions SET breakDurationMs = breakDurationMs + :durationMs WHERE id = :id")
+    suspend fun addBreakTime(id: String, durationMs: Long): Int
 
     @Query("DELETE FROM study_sessions WHERE id = :id")
     suspend fun deleteById(id: String): Int

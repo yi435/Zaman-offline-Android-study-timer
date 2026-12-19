@@ -70,7 +70,12 @@ data class ActiveTimerState(
     val startedWallClockMs: Long?,
     val completedFocusCountInCycle: Int,
     val recoveryNotice: RecoveryNotice,
+    val breakDurationMs: Long = 0L,
+    val breakOwnerId: String? = null,
 ) {
+    val isUntimedBreak: Boolean
+        get() = mode == TimerMode.STOPWATCH && phase == TimerPhase.SHORT_BREAK && plannedDurationMs == 0L
+
     companion object {
         fun initial(
             mode: TimerMode = TimerMode.STOPWATCH,
@@ -114,6 +119,7 @@ data class CompletionDraft(
     val plannedDurationMs: Long,
     val actualDurationMs: Long,
     val createdAtWallMs: Long,
+    val breakDurationMs: Long = 0L,
 )
 
 data class StudySession(
@@ -128,6 +134,7 @@ data class StudySession(
     val topic: String?,
     val notes: String?,
     val isManualEntry: Boolean = false,
+    val breakDurationMs: Long = 0L,
 )
 
 data class Subject(

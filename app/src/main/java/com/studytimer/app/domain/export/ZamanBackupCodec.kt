@@ -220,6 +220,7 @@ object ZamanBackupCodec {
             sb.append("      \"endedAtWallMs\": ").append(s.endedAtWallMs).append(",\n")
             sb.append("      \"plannedDurationMs\": ").append(s.plannedDurationMs).append(",\n")
             sb.append("      \"durationMs\": ").append(s.durationMs).append(",\n")
+            sb.append("      \"breakDurationMs\": ").append(s.breakDurationMs).append(",\n")
             sb.append("      \"subjectId\": ").append(jsonNullableString(resolvedSubjectId)).append(",\n")
             sb.append("      \"subjectName\": ").append(jsonNullableString(resolvedSubjectName)).append(",\n")
             sb.append("      \"topic\": ").append(jsonNullableString(s.topic)).append(",\n")
@@ -258,6 +259,7 @@ object ZamanBackupCodec {
         sb.append("      \"shortBreakMinutes\": ").append(base.shortBreakMinutes).append(",\n")
         sb.append("      \"longBreakMinutes\": ").append(base.longBreakMinutes).append(",\n")
         sb.append("      \"longBreakInterval\": ").append(base.longBreakInterval).append(",\n")
+        sb.append("      \"autoStartBreak\": ").append(base.autoStartBreak).append(",\n")
         sb.append("      \"customCountdownMinutes\": ").append(base.customCountdownMinutes).append('\n')
         sb.append("    },\n")
         sb.append("    \"globalAutoStartBreak\": ").append(payload.preferences.globalAutoStartBreak?.toString() ?: "null").append(",\n")
@@ -461,6 +463,10 @@ object ZamanBackupCodec {
                 ?: return BackupParseResult.Invalid("Session '$id' invalid plannedDurationMs.")
             val durationMs = obj.reqLong("durationMs")
                 ?: return BackupParseResult.Invalid("Session '$id' invalid durationMs.")
+            val breakMs = if ("breakDurationMs" in obj.fields) {
+                obj.reqLong("breakDurationMs")?.takeIf { it >= 0L }
+                    ?: return BackupParseResult.Invalid("Session '$id' has invalid break time.")
+            } else 0L
             if (plannedMs < 0L || durationMs < 0L) {
                 return BackupParseResult.Invalid("Session '$id' has negative duration.")
             }
@@ -481,6 +487,7 @@ object ZamanBackupCodec {
                 endedAtWallMs = endedAt,
                 plannedDurationMs = plannedMs,
                 durationMs = durationMs,
+                breakDurationMs = breakMs,
                 subjectId = subjectId,
                 topic = topic,
                 notes = notes,
@@ -682,7 +689,7 @@ object ZamanBackupCodec {
             longBreakMinutes = longBreak,
             longBreakInterval = interval,
             customCountdownMinutes = countdown,
-            autoStartBreak = globalAutoBreak ?: false,
+            autoStartBreak = baseObj.optBool("autoStartBreak") ?: globalAutoBreak ?: false,
             autoStartNextFocus = globalAutoNext ?: false,
         )
 

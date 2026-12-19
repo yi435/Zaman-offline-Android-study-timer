@@ -1,11 +1,13 @@
 package com.studytimer.app
 
+import android.Manifest
 import android.app.PictureInPictureParams
 import android.app.RemoteAction
 import android.graphics.drawable.Icon
 import android.content.pm.PackageManager
 import android.content.Intent
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
@@ -16,6 +18,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -54,6 +57,22 @@ class MainActivity : ComponentActivity() {
     private var deviceSupportsPip: Boolean = false
     private var pipParams: PictureInPictureParams? = null
 
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) lifecycleScope.launch { (application as StudyTimerApplication).timerRepository.reconcile() }
+    }
+
+    private fun offerNotificationsOnce() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || isInPictureInPictureMode) return
+        val prefs = getPreferences(MODE_PRIVATE)
+        if (prefs.getBoolean("notification_choice_offered", false)) return
+        prefs.edit { putBoolean("notification_choice_offered", true) }
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         deviceSupportsPip = packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
@@ -64,6 +83,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         val app = application as StudyTimerApplication
+        offerNotificationsOnce()
         setContent {
             val appearance by app.preferencesRepository.appearanceSettingsFlow
                 .collectAsStateWithLifecycle(initialValue = AppearanceSettings())
@@ -197,6 +217,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun pipActions(state: ActiveTimerState): List<RemoteAction> {
+        if (state.phase.isBreak() && state.status == TimerStatus.RUNNING) return emptyList()
         val target = TimerActionTarget.fromState(state) ?: return emptyList()
         val (action, icon, label) = when (state.status) {
             TimerStatus.RUNNING -> Triple(OngoingNotificationAction.PAUSE, android.R.drawable.ic_media_pause, "Pause")

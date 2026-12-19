@@ -92,9 +92,16 @@ class TimerRepository(
     val clockProvider: ClockProvider,
     private val alarmScheduler: AlarmScheduler,
     private val notifier: TimerNotifier,
+    private val focusDoNotDisturb: com.studytimer.app.data.os.FocusDoNotDisturb,
     private val engine: TimerEngine = TimerEngine(),
 ) {
     private val mutex = Mutex()
+    val focusDoNotDisturbActive = focusDoNotDisturb.active
+
+    suspend fun toggleFocusDoNotDisturb(): Boolean = mutex.withLock {
+        val state = database.activeTimerDao().get()?.toDomain() ?: ActiveTimerState.initial()
+        focusDoNotDisturb.toggle(state)
+    }
 
     private val _exactAlarmGranted = MutableStateFlow(alarmScheduler.canScheduleExactAlarms())
     val exactAlarmGranted: StateFlow<Boolean> = _exactAlarmGranted.asStateFlow()
@@ -176,8 +183,16 @@ class TimerRepository(
     suspend fun skipPhase() = execute(TimerCommand.SkipPhase)
     suspend fun stopCycle() = execute(TimerCommand.StopCycle)
     suspend fun selectMode(mode: TimerMode) = execute(TimerCommand.SelectMode(mode))
-    suspend fun startOpenBreak(durationMinutes: Int) =
-        execute(TimerCommand.StartOpenBreak(durationMinutes.coerceIn(1, 60) * 60_000L))
+    suspend fun startOpenBreak(durationMinutes: Int?) {
+        val command = if (durationMinutes == null) {
+            TimerCommand.StartUntimedBreak
+        } else {
+            TimerCommand.StartOpenBreak(durationMinutes.coerceIn(1, 60) * 60_000L)
+        }
+        execute(command)
+    }
+
+    suspend fun extendBreak(segmentId: String, minutes: Int) = execute(TimerCommand.ExtendBreak(segmentId, minutes))
     suspend fun dismissRecoveryNotice() = execute(TimerCommand.DismissRecoveryNotice)
 
     /**
@@ -752,6 +767,8 @@ class TimerRepository(
                 }
 
                 override suspend fun cleanupObsoletePreviousAssetsAndSyncChannels() {
+                    // Only after both stores commit, including legacy backups without settings.
+                    focusDoNotDisturb.reset()
                     if (backup.settings == null) return
                     val finalAlerts = preferences.currentAlertSettings()
                     notifier.ensureChannels(finalAlerts)
@@ -808,6 +825,7 @@ class TimerRepository(
                 draftsDeleted = draftsDeleted,
             )
         }
+        focusDoNotDisturb.reset()
         alarmScheduler.cancel()
         notifier.clearOngoingTimerNotification()
         preferences.setLastSelectedSubjectId(null)
@@ -881,6 +899,7 @@ class TimerRepository(
                 endedAtWallMs = draft.endedAtWallMs,
                 plannedDurationMs = draft.plannedDurationMs,
                 durationMs = draft.actualDurationMs,
+                breakDurationMs = draft.breakDurationMs,
                 subjectId = verifiedSubjectId,
                 topic = topic?.trim()?.takeIf { it.isNotEmpty() },
                 notes = notes?.trim()?.takeIf { it.isNotEmpty() },
@@ -926,6 +945,11 @@ class TimerRepository(
             breakStarted = didStartBreak(current, result.state)
             var anyDraftInserted = false
             result.effects.forEach { effect ->
+                // The preceding study period can be saved while its break is running.
+                if (effect is EngineEffect.RecordBreak) {
+                    val updated = database.completionDraftDao().addBreakTime(effect.completionId, effect.durationMs)
+                    if (updated == 0) database.studySessionDao().addBreakTime(effect.completionId, effect.durationMs)
+                }
                 if (effect is EngineEffect.PersistDraft) {
                     val insertedRowId = database.completionDraftDao().insertIgnore(
                         CompletionDraftEntity.fromDomain(effect.draft)
@@ -950,6 +974,9 @@ class TimerRepository(
         if (overrideChanged) {
             preferences.setOneSessionOverride(nextOverrideToPersist)
         }
+
+        // Release Zaman's focus rule before posting transition alerts.
+        committedState?.let(focusDoNotDisturb::sync)
 
         // Execute OS side effects after the Room transaction has committed cleanly.
         effects.forEach { effect ->
@@ -983,7 +1010,7 @@ class TimerRepository(
                     )
                 }
 
-                is EngineEffect.PersistDraft -> Unit // Already committed inside the Room transaction.
+                is EngineEffect.PersistDraft, is EngineEffect.RecordBreak -> Unit // Already committed in Room.
             }
         }
         if (breakStarted && effects.none { it is EngineEffect.ShowCompletionNotification }) {

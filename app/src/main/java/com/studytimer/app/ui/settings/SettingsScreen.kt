@@ -80,7 +80,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.studytimer.app.data.os.AlertSoundPreviewPlayer
-import com.studytimer.app.data.os.TimerNotificationHelper
 import com.studytimer.app.domain.model.AccentPalette
 import com.studytimer.app.domain.model.BreakSound
 import com.studytimer.app.domain.model.StudyAudioSettings
@@ -133,6 +132,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 
 @Composable
 fun SettingsScreen(
+    exactAlarmGranted: Boolean,
     uiState: SettingsUiState,
     onUpdateGlobalAutoTransitions: (autoStartBreak: Boolean, autoStartNextFocus: Boolean) -> Unit,
     onSetThemeMode: (ThemeMode) -> Unit,
@@ -163,7 +163,6 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val previewPlayer = remember(context) { AlertSoundPreviewPlayer(context) }
-    val timerNotifier = remember(context) { TimerNotificationHelper(context) }
     var previewError by remember { mutableStateOf<String?>(null) }
     DisposableEffect(previewPlayer) {
         onDispose { previewPlayer.stop() }
@@ -257,7 +256,7 @@ fun SettingsScreen(
                 )
                 SettingsToggleRow(
                     title = "Auto-start breaks",
-                    subtitle = "After Pomodoro focus or Countdown ends.",
+                    subtitle = "After Pomodoro or Countdown.",
                     checked = prefs.effectiveAutoStartBreak,
                     onCheckedChange = { checked ->
                         onUpdateGlobalAutoTransitions(checked, prefs.effectiveAutoStartNextFocus)
@@ -266,7 +265,7 @@ fun SettingsScreen(
                 HorizontalDivider(color = StudyColors.BorderSubtle)
                 SettingsToggleRow(
                     title = "Auto-start next focus",
-                    subtitle = "After breaks, resumes Focus or starts next Pomodoro.",
+                    subtitle = "Start focus when a break ends.",
                     checked = prefs.effectiveAutoStartNextFocus,
                     onCheckedChange = { checked ->
                         onUpdateGlobalAutoTransitions(prefs.effectiveAutoStartBreak, checked)
@@ -280,7 +279,7 @@ fun SettingsScreen(
         SettingsCard {
             SettingsToggleRow(
                 title = "Notifications",
-                subtitle = null,
+                subtitle = "Timer controls and alerts outside Zaman.",
                 checked = notificationsEnabled,
                 onCheckedChange = {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -301,21 +300,21 @@ fun SettingsScreen(
                     }
                 },
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (notificationsEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !exactAlarmGranted) {
+                Text(
+                    "Allow alarms for on-time alerts.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = StudyColors.TextSecondary,
+                )
                 OutlinedButton(
-                    modifier = Modifier.weight(1f),
-                    onClick = { openAppNotificationSettings(context) },
-                ) { Text("Android settings") }
-                OutlinedButton(
-                    modifier = Modifier.weight(1f),
-                    enabled = notificationsEnabled,
+                    modifier = Modifier.fillMaxWidth(),
                     onClick = {
-                        previewPlayer.stop()
-                        timerNotifier.sendTestNotification(alerts)?.let { message ->
-                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                        val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                            data = Uri.fromParts("package", context.packageName, null)
                         }
+                        runCatching { context.startActivity(intent) }
                     },
-                ) { Text("Test notification") }
+                ) { Text("Alarms & reminders") }
             }
         }
 
@@ -433,7 +432,7 @@ fun SettingsScreen(
                                 )
                             }
                             Text(
-                                text = "Stored privately in Zaman. Choosing another file replaces this sound.",
+                                text = "Choosing a new sound replaces this one.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = StudyColors.TextSecondary,
                             )
@@ -592,11 +591,11 @@ fun SettingsScreen(
                 onCheckedChange = onSetAnimateClockBackground,
             )
             SettingsToggleRow(
-                title = "Picture-in-Picture from Full Screen",
+                title = "Floating timer",
                 subtitle = if (deviceSupportsPip) {
-                    "Floating timer when pressing Home from full screen."
+                    "Keep the clock visible when you go Home."
                 } else {
-                    "Picture-in-Picture is not supported on this device."
+                    "Floating timers aren’t supported on this device."
                 },
                 checked = deviceSupportsPip && appearance.pipOnHomeFromFullScreenEnabled,
                 onCheckedChange = { enabled ->
@@ -645,15 +644,15 @@ fun SettingsScreen(
                 }
                 Text(
                     text = when (uiState.statsPeriodMode) {
-                        StatsPeriodMode.CALENDAR -> "Calendar periods: Today, This week (Mon–Sun), and This month."
-                        StatsPeriodMode.ROLLING -> "Rolling windows ending now: Last 24 hours, Last 7 days, and Last 30 days."
+                        StatsPeriodMode.CALENDAR -> "Today, this week (Mon–Sun), this month."
+                        StatsPeriodMode.ROLLING -> "Last 24 hours, 7 days, 30 days."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = StudyColors.TextSecondary,
                 )
                 SettingsToggleRow(
                     title = "Daily target streak",
-                    subtitle = "Count consecutive days that meet your current target.",
+                    subtitle = "Days in a row you hit your goal.",
                     checked = uiState.appearance.showStudyStreak,
                     onCheckedChange = onSetShowStudyStreak,
                 )
@@ -746,7 +745,7 @@ fun SettingsScreen(
                     color = StudyColors.TextPrimary,
                 )
                 Text(
-                    text = "Offline local storage. Backups include data, goals, presets, settings, and custom media.",
+                    text = "Back up your study data, settings and media.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = StudyColors.TextSecondary,
                 )
@@ -838,9 +837,9 @@ fun SettingsScreen(
     val pendingBackup = uiState.pendingBackupRestore
     if (pendingBackup != null) {
         val scopeNote = if (pendingBackup.settings != null) {
-            "This replaces your current subjects, saved sessions, study goals, presets, settings, and custom media with this backup (schema v${pendingBackup.schemaVersion}). Any active timer will reset to Idle."
+            "Replaces subjects, sessions, goals, presets, settings and media. Resets the timer."
         } else {
-            "This legacy schema v1 archive replaces your current subjects, saved sessions, and study goals while keeping your current settings and custom media. Any active timer will reset to Idle."
+            "Replaces subjects, sessions and goals. Keeps settings and media. Resets the timer."
         }
         AlertDialog(
             onDismissRequest = {
@@ -907,7 +906,7 @@ fun SettingsScreen(
             },
             text = {
                 Text(
-                    "This removes \"$importedSoundName\" from Zaman. If it is selected, completion alerts will switch back to Default.",
+                    "Remove \"$importedSoundName\"? Alerts using it will switch to Default.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = StudyColors.TextSecondary,
                 )
@@ -955,7 +954,7 @@ fun SettingsScreen(
             },
             text = {
                 Text(
-                    "This permanently deletes all saved study sessions, pending drafts, subjects, and study goals, and resets any running timer. Your timer defaults, presets, theme, and alert preferences will be kept.",
+                    "Permanently deletes sessions, drafts, subjects and goals. Resets the timer. Keeps settings and presets.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = StudyColors.TextSecondary,
                 )
@@ -1133,7 +1132,7 @@ private fun StudyAudioCard(
         },
     ) {
         Text(
-            "Loop an audio file during study. The file stays on this device.",
+            "Loop a local track while you study.",
             style = MaterialTheme.typography.bodySmall,
             color = StudyColors.TextSecondary,
         )

@@ -198,6 +198,8 @@ fun StudyTimerApp(
                     onSelectPomodoroPreset = focusViewModel::onSelectPomodoroPreset,
                     onSelectCountdownPreset = focusViewModel::onSelectCountdownPreset,
                     onStartOpenBreak = focusViewModel::onStartOpenBreak,
+                    onExtendBreak = focusViewModel::onExtendBreak,
+                    onToggleFocusDoNotDisturb = focusViewModel::toggleFocusDoNotDisturb,
                     onClearOneSessionOverride = focusViewModel::onClearOneSessionOverride,
                     onSaveInlinePomodoro = focusViewModel::onSaveInlinePomodoro,
                     onSaveInlineCountdown = focusViewModel::onSaveInlineCountdown,
@@ -279,6 +281,7 @@ fun StudyTimerApp(
 
             composable(AppDestination.SETTINGS.route) {
                 SettingsScreen(
+                    exactAlarmGranted = focusUiState.exactAlarmGranted,
                     uiState = settingsUiState,
                     onUpdateGlobalAutoTransitions = settingsViewModel::updateGlobalAutoTransitions,
                     onSetThemeMode = settingsViewModel::setThemeMode,

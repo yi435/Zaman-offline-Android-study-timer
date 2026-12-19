@@ -93,6 +93,7 @@ class BackupRestoreExecutorTest {
         val outcome = BackupRestoreExecutor.execute(steps)
 
         assertTrue(outcome is BackupRestoreOutcome.FailedPreserved)
+        assertFalse("Staging failure must preserve session DND", "cleanupObsolete" in steps.log)
         assertFalse(steps.roomCommitted)
         assertFalse(steps.dataStoreCommitted)
         assertFalse(steps.stagedSoundAlive)
@@ -109,6 +110,7 @@ class BackupRestoreExecutorTest {
         val outcome = BackupRestoreExecutor.execute(steps)
 
         assertTrue(outcome is BackupRestoreOutcome.FailedPreserved)
+        assertFalse("Room failure must preserve session DND", "cleanupObsolete" in steps.log)
         assertFalse(steps.roomCommitted)
         assertFalse(steps.dataStoreCommitted)
         assertFalse(steps.stagedSoundAlive)
@@ -124,6 +126,7 @@ class BackupRestoreExecutorTest {
 
         assertTrue(outcome is BackupRestoreOutcome.FailedPreserved)
         assertTrue(steps.roomRolledBack)
+        assertFalse("Rollback must preserve session DND", "cleanupObsolete" in steps.log)
         assertTrue(steps.photoRestoredFromBackup)
         assertFalse(steps.stagedSoundAlive)
         assertFalse(steps.stagedChannelAlive)
@@ -140,6 +143,7 @@ class BackupRestoreExecutorTest {
         val outcome = BackupRestoreExecutor.execute(steps)
 
         assertTrue(outcome is BackupRestoreOutcome.PartialFailureRetryable)
+        assertFalse("Partial restore must preserve session DND", "cleanupObsolete" in steps.log)
         val msg = (outcome as BackupRestoreOutcome.PartialFailureRetryable).message
         assertTrue(msg.contains("retry", ignoreCase = true))
         // Newly staged sound was never committed to DataStore, so it is safely cleaned up while prior sound stays alive

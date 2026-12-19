@@ -61,12 +61,17 @@ class ZamanBackupCodecTest {
         assertTrue(parsed.backup.goals.isEmpty())
         assertNotNull(parsed.backup.settings)
         assertEquals(StatsPeriodMode.CALENDAR, parsed.backup.settings!!.statsPeriodMode)
-        assertFalse(parsed.backup.settings!!.appearance.quickPauseEnabled)
+        assertTrue(parsed.backup.settings!!.appearance.quickPauseEnabled)
+        assertTrue(parsed.backup.settings!!.appearance.showStudyStreak)
+        assertEquals(AccentPalette.ROSE, parsed.backup.settings!!.appearance.accentPalette)
+        assertTrue(parsed.backup.settings!!.baseConfig.autoStartBreak)
         val oldV2Json = encoded.jsonContent
-            .replace(",\n      \"quickPauseEnabled\": false", "")
+            .replace(",\n      \"quickPauseEnabled\": true", "")
+            .replace("      \"autoStartBreak\": true,\n", "")
             .replace("    \"statsPeriodMode\": \"CALENDAR\",\n", "")
         val oldV2 = ZamanBackupCodec.parseAndValidate(oldV2Json) as BackupParseResult.Valid
         assertFalse(oldV2.backup.settings!!.appearance.quickPauseEnabled)
+        assertFalse(oldV2.backup.settings!!.baseConfig.autoStartBreak)
         assertEquals(StatsPeriodMode.CALENDAR, oldV2.backup.settings!!.statsPeriodMode)
         val unknownModeJson = encoded.jsonContent.replace("\"statsPeriodMode\": \"CALENDAR\"", "\"statsPeriodMode\": \"FUTURE_MODE\"")
         val unknownMode = ZamanBackupCodec.parseAndValidate(unknownModeJson) as BackupParseResult.Valid
@@ -88,6 +93,7 @@ class ZamanBackupCodecTest {
             plannedDurationMs = 0L,
             durationMs = 60_000L,
             subjectId = null,
+            breakDurationMs = 17_000L,
             topic = "Study session ".repeat(12) + "الختام",
             notes = "Worked through examples and recorded my reasoning.\n".repeat(24) + "Last line 📚",
             isManualEntry = false,
@@ -110,6 +116,12 @@ class ZamanBackupCodecTest {
         val parsed = ZamanBackupCodec.parseAndValidate(encoded.jsonContent) as BackupParseResult.Valid
 
         assertEquals(session, parsed.backup.sessions.single())
+        val field = "      \"breakDurationMs\": 17000,\n"
+        assertTrue(encoded.jsonContent.contains(field))
+        val legacy = ZamanBackupCodec.parseAndValidate(encoded.jsonContent.replace(field, "")) as BackupParseResult.Valid
+        assertEquals(0L, legacy.backup.sessions.single().breakDurationMs)
+        val invalid = encoded.jsonContent.replace(field, field.replace("17000", "-1"))
+        assertTrue(ZamanBackupCodec.parseAndValidate(invalid) is BackupParseResult.Invalid)
     }
 
     @Test
